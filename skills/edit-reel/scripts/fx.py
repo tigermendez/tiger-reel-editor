@@ -9,6 +9,7 @@ FFmpeg (+ ffmpeg-skill for freeze and speed). Called by `reel.py fx <effect> ...
   focus   <video> -o out --at 3 --box x,y,w,h [--dur 2.5]                         smooth zoom into part of a screen
   pushin  <video> -o out --at 0 [--dur 4] [--amount 1.08]                         slow push-in over a sentence
   flash   <video> -o out --at 12.0                                                white flash at a topic change
+  glitch  <video> -o out --at 12.0 [--dur 0.35] [--amount 22]                     RGB-split glitch for "it broke"
   reveal  <video> -o out --at 1.5 [--mode bw|blur]                                B&W / blurred until the reveal
   film    <video> -o out [--grain 8] [--vignette 5]                               soft grain + vignette
   progress <video> -o out [--color F8C300]                                        progress bar over the reel
@@ -19,6 +20,7 @@ FFmpeg (+ ffmpeg-skill for freeze and speed). Called by `reel.py fx <effect> ...
 """
 import argparse
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -205,6 +207,26 @@ def flash(a):
     print(f"flash at {a.at:.2f} s → {a.output}")
 
 
+def glitch(a):
+    """A very short RGB-split glitch (red and blue channels slide apart, a little different each frame). It is
+    zoomed ~6 % while it lasts so the shifted edges never show. For one moment ("it broke", an error), not a transition."""
+    n = max(2, round(a.dur * 30))
+    rnd = random.Random(7)
+    m = max(1, int(a.amount))
+    chain = []
+    for i in range(n):
+        t0 = a.at + i / 30
+        dx = 0 if i == n - 1 else rnd.choice((-1, 1)) * rnd.randint(max(1, m // 3), m)
+        dy = 0 if i == n - 1 else rnd.randint(-m // 5, m // 5)
+        chain.append(f"rgbashift=rh={dx}:bh={-dx}:gv={dy}:enable='between(t,{t0:.3f},{t0 + 1 / 30 - 0.001:.3f})'")
+    w, h = size(a.video)
+    end = a.at + n / 30
+    filt = (f"[0:v]split[base][s];[s]scale=iw*1.06:ih*1.06,crop={w}:{h},{','.join(chain)}[g];"
+            f"[base][g]overlay=0:0:enable='between(t,{a.at:.3f},{end:.3f})'[v]")
+    encode(["-i", a.video], filt, a.output)
+    print(f"glitch (±{m}px, {n} frames) at {a.at:.2f} s → {a.output}")
+
+
 def reveal(a):
     """Black and white (or blurred) until --at, then the colour (or focus) comes in over --dur."""
     if a.mode == "bw":
@@ -330,6 +352,9 @@ def main(argv):
     q.add_argument("--dur", type=float, default=0.8)
     q.add_argument("--amount", type=float, default=1.25)
     q.add_argument("--face", help="face.json from `reel.py face --json`, to zoom on the face")
+    q = base("glitch", "RGB-split glitch for one broken moment")
+    q.add_argument("--dur", type=float, default=0.35, help="seconds (0.2-0.5)")
+    q.add_argument("--amount", type=float, default=22, help="channel shift in pixels (22)")
     q = base("shake", "camera shake on the punchline")
     q.add_argument("--dur", type=float, default=0.5)
     q.add_argument("--amount", type=float, default=18, help="pixels (18)")
@@ -399,6 +424,6 @@ def main(argv):
         if f and not Path(f).is_file():
             sys.exit(f"error: file not found: {f}")
     {"zoom": zoom, "shake": shake, "freeze": freeze, "speed": speed, "split": split, "focus": focus,
-     "pushin": pushin, "flash": flash, "reveal": reveal, "film": film, "progress": progress, "bubble": bubble,
+     "pushin": pushin, "flash": flash, "glitch": glitch, "reveal": reveal, "film": film, "progress": progress, "bubble": bubble,
      "stack": stack, "backdrop": backdrop, "emoji": emoji}[a.effect](a)
     return 0

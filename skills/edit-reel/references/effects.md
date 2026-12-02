@@ -20,6 +20,7 @@ second a key word starts. One effect per idea; a reel with an effect every secon
 | "un emoji en *palabra*" / "pop an emoji on *word*" | A 3D (or flat) emoji pops with a small bounce | `reel.py fx emoji <video> -o <out> --at <s> --emoji 💸 [--x --y --size] [--style 2D]` |
 | "acércate despacio" / "slow push-in" | A slow, continuous push-in over a sentence (not a jump) | `reel.py fx pushin <video> -o <out> --at <s> [--dur 4] [--amount 1.08]` |
 | "un destello al cambiar de tema" / "flash transition" | A quick white flash at a topic change (the rest keeps hard cuts) | `reel.py fx flash <video> -o <out> --at <s>` |
+| "se rompió" / "glitch here" | A very short RGB-split glitch (red and blue slide apart), for one broken moment | `reel.py fx glitch <video> -o <out> --at <s> [--dur 0.35] [--amount 22]` |
 | "en blanco y negro hasta el remate" / "black and white, then colour" | B&W (or blurred) until the reveal, then colour | `reel.py fx reveal <video> -o <out> --at <s> [--mode bw\|blur]` |
 | "look de película" / "film look" | Soft grain and a vignette (aesthetic reels, not tutorials) | `reel.py fx film <video> -o <out>` |
 | "texto detrás de mi cabeza" / "text behind my head" | Big word between the background and the person | `reel.py cutout` + layers (`references/graphics.md`) |
@@ -33,8 +34,11 @@ Sounds that go with them (`reel.py sfx --list`): `whoosh` for things that slide 
 Drawn marks (a circle, an underline, an arrow drawn over what you point at) are best as a HyperFrames layer: its
 blocks include marker highlights, circles and scribbles (`reel.py hf catalog`), timed to the word like any graphic.
 
-Left out on purpose, because they cheapen a talking or teaching reel: glitch/RGB split, VHS and low-res looks,
-light leaks, 3D cube or spin transitions, cloning yourself, beat-synced speed ramps, an effect on every cut.
+**Glitch rule:** one per reel, 0.2–0.5 s, only on a moment that is really "broken" (an error, a joke where the
+video "fails"). Apply it to the clean cut **before** burning captions and the progress bar, or it doubles the
+letters. As a transition between topics it cheapens the reel: use `flash` or a hard cut.
+
+Left out on purpose, because they cheapen a talking or teaching reel: VHS and low-res looks, light leaks, 3D cube or spin transitions, cloning yourself, beat-synced speed ramps, an effect on every cut.
 
 ## Adding an effect
 When the person shows a reel with an effect they want, study it (`reel.py study`, look frame by frame), build it
