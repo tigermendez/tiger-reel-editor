@@ -77,6 +77,18 @@ The first time you ask for an edit, Claude checks your machine and installs what
 Everything goes into one folder, `~/.tiger-reel-editor`. To uninstall, delete it.
 Manual install and troubleshooting: [`references/install.md`](skills/edit-reel/references/install.md).
 
+## Using it in Codex
+
+Codex has no `/edit-reel` slash command. Install with `npx skills add tigermendez/tiger-reel-editor`, open Codex in
+the folder with your video and either:
+
+- **Ask in plain words:** "edit this reel, punch in on the word *skill* and add a progress bar". Codex picks the skill
+  from its description.
+- **Name it:** type `$edit-reel` in your prompt (type `$` to pick it from a list), or run `/skills` to see what is
+  installed.
+
+Everything else works the same as in Claude Code: it asks before downloading anything, and you direct the story.
+
 ## How a session goes
 
 1. *"New reel: how I automated my invoices"* → a project folder; drop your clips in `raw/` (never modified).
