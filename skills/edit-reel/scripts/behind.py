@@ -438,7 +438,7 @@ def compose(i):
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
         chin = m[1, 1] * chin + m[1, 2]
 
-    punch = float(layout.get("scene_punch", .05))
+    punch = float(layout.get("scene_punch", 0))
     if look["since"] > 0 and punch > 0 and t - look["since"] < .25:  # a small kick on each change of backdrop
         z = 1 + punch * (1 - ease((t - look["since"]) / .25))
         m = np.float32([[z, 0, CENTRE * (1 - z)], [0, z, (top + 250) * (1 - z)]])

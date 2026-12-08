@@ -40,11 +40,11 @@ night with a warm lamp looks premium) or a plain colour. With a new background t
 Plain wall, a top that contrasts with it, framed chest-up (crop a 4K take before this step), then a photo with:
 
 ```json
-"halo": false, "background_blur": 5, "background_dim": 0.9, "background_zoom": 0.09
+"halo": false, "background_blur": 5, "background_dim": 0.9
 ```
 
 `halo` is the dark edge around the letters (on by default; off on calm backgrounds). `background_blur` and
-`background_dim` push a photo back; `background_zoom` slowly moves it, which gives depth. Big words build up letter by
+`background_dim` push a photo back. Big words build up letter by
 letter (`"big_entrance": "word"` to bring them in whole); the one at second 0 is whole, so the first frame reads.
 On a pale background give captions that cross the body a box: `"caption_box": "1F5FD0", "caption_color": "FFFFFF"`.
 **Look where the captions land**: a microphone or hands in front of the chest are common, and the default height
@@ -52,12 +52,18 @@ cannot know. Move them with `caption_y` (up to about 1490) and preview again.
 
 Use only photos they may use (their own, or a free-licence site) and keep the source next to the file.
 
+## The room stays still (unless they ask for movement)
+
+A replaced background does not move: a room that drifts reads as fake. If they ask for movement, offer one of these and
+show it: `"background_zoom": 0.08` (only the photo moves slowly), `"scene_punch": 0.05` (a small kick on each change of
+backdrop) or `--push 0.04` (slow push-in on everything; it is the default only with `--background keep`).
+
 ## Changing the backdrop as they talk
 
 Add `scenes` to the layout: each one starts at a second (use the start of a beat) and lasts until the next. A scene's
 `background` is a plain colour (`"#1F4A45"`) or a picture (path next to the layout), and it can carry its own `color`,
 `accent`, `caption_color`, `caption_box`, `halo`, `light`, `background_blur`, `background_dim`, `background_zoom`.
-A small zoom kick marks each change (`"scene_punch": 0` to stop). `--background` is used before the first scene.
+`--background` is used before the first scene.
 
 ```json
 "scenes": [{"start": 0, "background": "office.jpg", "background_blur": 5, "background_dim": 0.82},
@@ -121,4 +127,5 @@ closer until the chair is out of the frame; the edges below the chin are also sm
 
 On a Mac it uses Apple's Vision framework (needs the Swift compiler that comes with Xcode Command Line Tools), the
 best on hair. On macOS 14+ it combines Apple's person and subject cutouts, which removes the chair behind them. Elsewhere, or with `--engine hyperframes`, it uses the `graphics` module's model: usable, rougher on
-hair and slower. Say so before promising the look.
+hair and slower, and **it keeps a chair back** as part of the person (seen on a real take). Say so before promising
+the look; on Windows ask them to film standing or on a stool, with nothing right behind them.

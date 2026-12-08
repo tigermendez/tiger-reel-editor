@@ -43,6 +43,16 @@ def words(text, each=0.25):
     return [{"w": w, "start": round(i * each, 2), "end": round(i * each + 0.2, 2)} for i, w in enumerate(text.split())]
 
 
+def moved(video, first, second):
+    """How much a patch of backdrop (beside the drawn person) changes between two frames: mean grey difference."""
+    def patch(n):
+        return subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select=eq(n\\,{n}),crop=160:300:0:950",
+                               "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+    a, b = patch(first), patch(second)
+    check(len(a) == len(b) == 160 * 300, "two frames of the render can be compared")
+    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+
+
 def plan_checks():
     said = words("I checked 1,200 pages of small businesses and one in six is gone.")
     beats = behind_plan.plan(said, ["1,200", "six"])["beats"]
@@ -107,6 +117,15 @@ def main():
         out = d / "scenes.jpg"
         sh(*render, "-o", out, "--preview", "0.5,1.5")
         check(out.is_file() and out.stat().st_size > 5000, "the backdrop changes by scene (colour, then picture)")
+        sh("ffmpeg", "-v", "error", "-y", "-i", d / "clip.mp4", "-frames:v", "1", d / "room.png")
+        layout["scenes"] = [{"start": 0, "background": "#1F4A45"}, {"start": 1.0, "background": "room.png"}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "still.mp4")
+        check(moved(d / "still.mp4", 32, 55) < 3, "a picture backdrop stays still")
+        layout["scenes"][1]["background_zoom"] = 0.2
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "moving.mp4")
+        check(moved(d / "moving.mp4", 32, 55) > 6, "and moves when background_zoom asks for it")
         layout["scenes"] = [{"start": 0, "background": "#zzz"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("#1F4A45" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong scene colour is explained")

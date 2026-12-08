@@ -157,6 +157,9 @@ def render(a):
             used = make_mattes(a.engine, clip, frames, folder.resolve(), tmp)
             mark.write_text(stamp, encoding="utf-8")
             print(f"cutout done ({used}), kept in {folder}")
+            if used == "HyperFrames":
+                print("note: this cutout keeps a chair back behind you (only the Mac one removes it). Check the "
+                      "shoulders in the preview; best filmed with nothing right behind you.")
             mattes = sorted(folder.glob("*.png"))
         n = min(len(frames), len(mattes))
 
@@ -171,9 +174,13 @@ def render(a):
                        tmp / "bg" / "%05d.jpg")
                 background_frames = [str(p) for p in sorted((tmp / "bg").glob("*.jpg"))]
 
+        # A replaced room stays still unless movement is asked for; only the untouched video gets the push-in.
+        untouched = background == "keep" and not any(s.get("background") for s in layout.get("scenes", []))
+        push = a.push if a.push is not None else (0.04 if untouched else 0.0)
+
         job = {"video": str(clip), "frames": [str(p) for p in frames[:n]], "mattes": [str(p.resolve()) for p in mattes[:n]],
                "layout": layout, "fonts": font_files(layout), "background": background if not background_frames else "file",
-               "background_frames": background_frames, "light": a.light, "push": a.push, "output": str(out),
+               "background_frames": background_frames, "light": a.light, "push": push, "output": str(out),
                "face_model": str(E.FACE_MODEL) if E.FACE_MODEL.exists() else None,
                "preview": [float(x) for x in a.preview.split(",")] if a.preview else None,
                "workers": max(1, min(4, (os.cpu_count() or 2) - 2))}
@@ -198,7 +205,8 @@ def main(argv):
     q.add_argument("-o", "--output", required=True)
     q.add_argument("--background", default="blur", help="blur (your room, out of focus) · keep (untouched) · picture or video")
     q.add_argument("--light", choices=["match", "none"], default="match", help="tint you towards the new background")
-    q.add_argument("--push", type=float, default=0.04, help="slow push-in per take (0 = still)")
+    q.add_argument("--push", type=float, help="slow push-in per take; it moves the room too (default 0.04 with "
+                                              "--background keep, 0 when the background is replaced)")
     q.add_argument("--engine", choices=["auto", "vision", "hyperframes"], default="auto")
     q.add_argument("--mattes", help="use these grey mattes (00000.png…) instead of cutting out")
     q.add_argument("--preview", help="only these seconds, as a sheet: '0,2.5,5'")
