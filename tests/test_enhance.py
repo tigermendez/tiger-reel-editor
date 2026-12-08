@@ -1,4 +1,5 @@
 """`reel.py fx enhance` on synthetic clips. Needs only FFmpeg.  python tests/test_enhance.py"""
+import os
 import subprocess
 import sys
 import tempfile
@@ -6,6 +7,10 @@ import unittest
 from pathlib import Path
 
 REEL = Path(__file__).resolve().parent.parent / "skills" / "edit-reel" / "scripts" / "reel.py"
+sys.path.insert(0, str(REEL.parent))
+import _env as E  # noqa: E402
+
+os.environ.update(E.env())  # finds the FFmpeg that `reel.py setup` installed, which Windows does not have on PATH yet
 
 
 def run(*cmd):
