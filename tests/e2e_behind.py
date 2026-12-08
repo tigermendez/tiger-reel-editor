@@ -55,6 +55,8 @@ def plan_checks():
     check(all(a["end"] <= b["start"] + 1e-6 for a, b in zip(beats, beats[1:])), "beats never overlap")
     ends = [b["bottom"][-1][0].lower() for b in beats[:-1] if len(b["bottom"]) > 1]
     check(not any(e in behind_plan.WEAK for e in ends), "no line ends on a little word")
+    two = behind_plan.plan(words("when they load him kung fu he fights"), ["Kung Fu"])["beats"]
+    check([b["big"][0] for b in two if b["big"]] == ["kung fu"], "two words said in a row can be one big word")
     try:
         behind_plan.plan(said, ["banana"])
         check(False, "a big word that is never said is refused")
@@ -100,7 +102,7 @@ def main():
               "a missing background is explained")
         layout["scenes"] = [{"start": 0, "background": "#1F4A45"},
                             {"start": 1.0, "background": "mattes/00000.png", "background_blur": 3,
-                             "caption_box": "1F5FD0"}]
+                             "caption_box": "1F5FD0", "color": "1B1F27"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         out = d / "scenes.jpg"
         sh(*render, "-o", out, "--preview", "0.5,1.5")

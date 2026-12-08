@@ -54,6 +54,21 @@ def last_line(words, limit):
     return line
 
 
+def join_phrases(words, wanted):
+    """A big "word" can be two or three said in a row ("kung fu"): they become one, keeping their times."""
+    words, start = list(words), 0
+    for want in wanted:
+        parts = [key(p) for p in want.split()]
+        for i in range(start, len(words) - len(parts) + 1):
+            if len(parts) > 1 and [key(w["w"]) for w in words[i:i + len(parts)]] == parts:
+                said = words[i:i + len(parts)]
+                words[i:i + len(parts)] = [{"w": " ".join(w["w"] for w in said), "start": said[0]["start"],
+                                            "end": said[-1]["end"]}]
+                start = i + 1
+                break
+    return words
+
+
 def pick(words, wanted):
     """Indexes of the words the person wants big, matched in order of speech."""
     found, start = [], 0
@@ -72,6 +87,7 @@ def _items(words):
 
 
 def plan(words, big, hook=True):
+    words = join_phrases(words, big)
     big_at = {id(words[i]) for i in pick(words, big)}
     beats = []
     for phrase in phrases(words):

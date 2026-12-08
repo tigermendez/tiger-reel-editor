@@ -124,6 +124,38 @@ def moments_to_listen(heard, threshold):
     return out
 
 
+def voice_without_words(wav, words):
+    """Stretches where someone is clearly talking and no word was written. Whisper sometimes swallows a repeated take
+    or the start of one, and a cut chosen from the text alone would then be missing it."""
+    import wave
+    import numpy as np
+    with wave.open(wav, "rb") as w:
+        rate = w.getframerate()
+        audio = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    step = rate // 50  # 20 ms
+    if len(audio) < step * 50:
+        return []
+    frames = audio[:len(audio) // step * step].reshape(-1, step)
+    level = 20 * np.log10(np.sqrt((frames ** 2).mean(1)) + 1e-6)
+    loud = level > max(-38.0, float(np.percentile(level, 95)) - 22)
+    zones = []
+    for i in np.flatnonzero(loud):
+        t = i * .02
+        if zones and t - zones[-1][1] <= .35:
+            zones[-1][1] = t + .02
+        else:
+            zones.append([t, t + .02])
+    written = np.zeros(len(loud), bool)
+    for x in words:  # alignment can stretch one word across a long pause: count at most a second of it
+        written[max(int((x["start"] - .2) * 50), 0):int((min(x["end"], x["start"] + 1.0) + .2) * 50)] = True
+    out = []
+    for a, b in zones:
+        span = written[int(a * 50):int(b * 50)]
+        if b - a >= .9 and span.size and span.mean() < .35:
+            out.append({"start": round(float(a), 2), "end": round(float(b), 2)})
+    return out
+
+
 def cmd_transcribe(a):
     from faster_whisper import WhisperModel
     with tempfile.TemporaryDirectory() as tmp:
@@ -148,10 +180,13 @@ def cmd_transcribe(a):
             f.write("\n".join(s["text"] for s in segments) + "\n")
         write_srt(segments, a.out + ".srt")
         words = align(wav, segments, language) if segments else []
+        unwritten = voice_without_words(wav, words)
     save_words(words, a.out + ".words.json")
     with open(a.out + ".meta.json", "w", encoding="utf-8") as f:  # align/fix reuse the detected language
         json.dump({"language": language, "model": a.model}, f)
     listen = moments_to_listen(heard, a.listen)
+    listen += [{**z, "words": "", "context": "[voice with no words written]"} for z in unwritten]
+    listen.sort(key=lambda m: m["start"])
     with open(a.out + ".listen.json", "w", encoding="utf-8") as f:
         json.dump(listen, f, ensure_ascii=False, indent=1)
     print(f"language: {language}  phrases: {len(segments)}  words: {len(words)}")
@@ -161,6 +196,9 @@ def cmd_transcribe(a):
             print(f"  {m['start']:7.2f}-{m['end']:6.2f} s  {m['context']}")
     else:
         print("Whisper was sure of every word (still listen to the takes you keep).")
+    if unwritten:
+        print("VOICE WITH NO WORDS at " + ", ".join(f"{z['start']:.1f}-{z['end']:.1f} s" for z in unwritten) +
+              ": the text is incomplete there. Cut each stretch out and transcribe it on its own before choosing takes.")
     for x in dropped:
         print(f"dropped as a likely Whisper hallucination ({x['start']:.1f}-{x['end']:.1f} s): {x['text']!r}"
               " (if it was really said, add it back to the .srt and run align)")

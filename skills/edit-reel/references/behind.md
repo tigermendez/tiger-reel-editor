@@ -6,9 +6,13 @@ put big words behind me", or show a reel that does it.
 
 ## Steps
 
+0. **Frame chest-up before anything.** A 4K take can be cropped closer with no loss: get the face position
+   (`reel.py face <take> --json`), scale the 1080x1920 picture by about 1.6 and crop 1080x1920 centred on the face,
+   with the top of the head near y=200, at 30 fps. Chairs and legs leave the frame, and the cutout has less to get wrong.
 1. **Finish the cut first** (takes chosen, pauses trimmed) and get its words: `reel.py words` or `transcribe` on the
    cut. Check spelling now: words are drawn exactly as written.
-2. **Ask for the big words** (suggest 1 per sentence: a number, a result, the twist) and let the person choose.
+2. **Ask for the big words** (suggest 1 per sentence: a number, a result, the twist; two words said in a row, like
+   "kung fu", can be one) and let the person choose.
 3. `reel.py behind plan out/cut.words.json --big "1.200,seis" -o out/layout.json` prints what is on screen at each
    moment. Show that list in plain words and edit the JSON for what they change.
 4. **Preview before rendering**: `reel.py behind render out/cut.mp4 out/layout.json -o out/preview.jpg
@@ -43,7 +47,8 @@ Plain wall, a top that contrasts with it, framed chest-up (crop a 4K take before
 `background_dim` push a photo back; `background_zoom` slowly moves it, which gives depth. Big words build up letter by
 letter (`"big_entrance": "word"` to bring them in whole); the one at second 0 is whole, so the first frame reads.
 On a pale background give captions that cross the body a box: `"caption_box": "1F5FD0", "caption_color": "FFFFFF"`.
-`caption_y` fixes their height when a microphone or hands are in the way.
+**Look where the captions land**: a microphone or hands in front of the chest are common, and the default height
+cannot know. Move them with `caption_y` (up to about 1490) and preview again.
 
 Use only photos they may use (their own, or a free-licence site) and keep the source next to the file.
 
@@ -61,8 +66,11 @@ A small zoom kick marks each change (`"scene_punch": 0` to stop). `--background`
 ```
 
 One change per idea, about every 1.5 to 3 seconds. Colours that work: deep green `#1F4A45`, terracotta `#A94F34`,
-warm cream `#E9E5DC` (with dark text `1B1F27` and a caption box). Photos of an elegant office look better than desks
-full of screens.
+warm cream `#E9E5DC` (with dark text `1B1F27` and a caption box).
+
+**Offer real places from the start**, not only colours: a mix of two photos of an elegant office (wood, shelves, a
+city window) with two or three plain colours looks much richer than colours alone, and photos beat desks full of
+screens. Ask for their own pictures, or ask permission to download free-licence ones and note where each came from.
 
 ## Editing the layout
 
@@ -87,6 +95,13 @@ seem to float: add it to `props`: rough polygons in the
 ```
 
 The camera and the object must hold still; give one entry per take (a chair moves between takes). Preview and adjust.
+
+## When a stretch comes out wrong
+
+Fast hands in front of a chair back are the hardest case: a finger can look soft or a bit of chair can show for a few
+frames. Look at every frame of quick gestures (render, then make contact sheets with FFmpeg). To repair a stretch, copy
+the `<video>.mattes` folder, paint or replace those grey images (white = person) and render with `--mattes <folder>`.
+If it still shows, cut that gesture or film it again, and tell the person.
 
 ## Check with your eyes
 

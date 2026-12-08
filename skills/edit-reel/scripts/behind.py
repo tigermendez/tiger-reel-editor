@@ -31,6 +31,7 @@ CENTRE = (SAFE_LEFT + SAFE_RIGHT) // 2
 BIG_CAP = 290        # tallest big letters, px
 BITE = 0.08          # how much of the big letters the hair may cover (more and an E reads as an F)
 SMALL = 122          # small line size
+GAP = 108            # small line to the top of the big word: room for tails (y, g) while it slides into place
 LOWER = 140          # caption size
 MAX_DROP = 430
 MIN_ROOM = 150       # less than this above the head and a word behind it would simply disappear
@@ -267,23 +268,45 @@ def firm(matte):
     """Drop the half-seen areas away from the body (a chair back, a plant): the cutout is sure about the person and
     unsure about those, and on a new background they show as smudges. A thin fringe stays, for hair."""
     sure = cv2.dilate((matte > .92).astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)))
-    return matte * cv2.GaussianBlur(sure, (0, 0), 1.5)
+    return drop_loose(matte * cv2.GaussianBlur(sure, (0, 0), 1.5))
 
 
-def steady_matte(i):
-    """The middle value of this frame's matte and its neighbours': an edge that flickers for one frame stays still."""
+def drop_loose(matte):
+    """Remove small pieces floating apart from the person (a corner of a chair seen between a hand and the head)."""
+    solid = (matte > .3).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(solid, connectivity=8)
+    if count <= 2:
+        return matte
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    loose = np.isin(labels, np.flatnonzero(areas < areas.max() * .03) + 1)
+    return matte * (1 - cv2.dilate(loose.astype(np.float32), np.ones((5, 5))))
+
+
+def steady_matte(i, img):
+    """The middle value of this frame's matte and its neighbours', where the picture holds still: an edge that flickers
+    for one frame stays put. Where something moves (a raised finger), this frame's matte is used, or it would vanish."""
     job, take = G["job"], G["take"]
-    near = [j for j in (i - 1, i, i + 1) if 0 <= j < len(take) and take[j] == take[i]]
-    stack = [read(job["mattes"][j], 0) for j in near]
-    return (np.median(stack, 0) if len(stack) == 3 else read(job["mattes"][i], 0)).astype(np.float32) / 255
+    now = read(job["mattes"][i], 0)
+    near = [j for j in (i - 1, i + 1) if 0 <= j < len(take) and take[j] == take[i]]
+    if len(near) < 2:
+        return now.astype(np.float32) / 255
+    middle = np.median([now] + [read(job["mattes"][j], 0) for j in near], 0).astype(np.float32) / 255
+    soft = lambda z: cv2.GaussianBlur(z, (0, 0), 2)
+    here = soft(img)
+    change = np.maximum(*[np.abs(here - soft(read(job["frames"][j]).astype(np.float32) / 255)).max(-1) for j in near])
+    moving = cv2.dilate(np.clip((change - .05) / .07, 0, 1), np.ones((17, 17)))
+    return middle + (now.astype(np.float32) / 255 - middle) * moving
 
 
 def smooth_body(matte, img, chin):
     """Below the chin and next to dark clothes, round off the little bumps the cutout copies from whatever is behind
-    (a black chair against a navy shirt). Hair, face and hands away from dark areas are left as they are."""
+    (a black chair against a navy shirt). Hair, face, hands and arms are left as they are."""
     smooth = np.clip((cv2.GaussianBlur(matte, (0, 0), 11) - .54) * 7 + .5, 0, 1)
-    dark = (cv2.GaussianBlur(img, (0, 0), 3).max(-1) < .42).astype(np.float32)
+    soft = cv2.GaussianBlur(img, (0, 0), 3)
+    dark = (soft.max(-1) < .42).astype(np.float32)
     weight = cv2.GaussianBlur(cv2.dilate(dark, np.ones((21, 21))), (0, 0), 6)
+    skin = ((soft[..., 2] > soft[..., 0] * 1.25) & (soft[..., 2] > .28) & (matte > .5)).astype(np.float32)
+    weight *= 1 - cv2.GaussianBlur(cv2.dilate(skin, np.ones((25, 25))), (0, 0), 4)  # thin fingers must survive
     weight[:max(int(chin), 0)] = 0
     return matte + (smooth - matte) * weight
 
@@ -368,7 +391,7 @@ def compose(i):
     look = scene_at(job, t)
     replaced = bool(look.get("background")) or job["background"] != "keep"
     img = read(job["frames"][i]).astype(np.float32) / 255
-    matte = steady_matte(i)
+    matte = steady_matte(i, img)
     bg = background(i, img, matte)
     drop = G["drop"]
     hx, top, chin = G["track"][i]
@@ -426,13 +449,14 @@ def compose(i):
             stamps = beat["top"]
             big_height = beat["big"][0]["cap"] if beat["big"] else 0
             y = SAFE_TOP + 40 if not big_height else \
-                max(max(top + big_height * BITE, SAFE_TOP + beat["head_room"] + big_height) - big_height - 88, SAFE_TOP + 40)
+                max(max(top + big_height * BITE, SAFE_TOP + beat["head_room"] + big_height) - big_height - GAP, SAFE_TOP + 40)
             for s, dx, when in stamps:
                 show(canvas, s, CENTRE + dx, y, t, when)
         if beat["bottom"]:
             y = look.get("caption_y") or min(max(chin + 190, 1300), SAFE_BOTTOM - 90)
-            if beat["box"]:
-                show(canvas, beat["box"], CENTRE, y + 8, t, beat["bottom"][0][2])
+            said = [box for box in beat["box"] or [] if t >= box[2] - 1e-3]
+            if said:
+                show(canvas, said[-1][0], CENTRE + said[-1][1], y + 8, t, beat["bottom"][0][2])
             for s, dx, when in beat["bottom"]:
                 show(canvas, s, CENTRE + dx, y, t, when)
     return (np.clip(canvas, 0, 1) * 255 + .5).astype(np.uint8)
@@ -450,7 +474,7 @@ def main(job_file):
     head_top = float(np.percentile(track[:, 1], 5))
     chin_low = float(np.percentile(track[:, 2], 95))
     has_top = any(b["big"] and b["top"] for b in layout["beats"])
-    head_room = 128 if has_top else 0
+    head_room = GAP + 40 if has_top else 0
     wanted = SAFE_TOP + head_room + BIG_CAP * (1 - BITE)
     drop = 0
     if job["background"] != "keep":
@@ -468,7 +492,8 @@ def main(job_file):
         bottom = b["bottom"]
         look = scene_at(job, b["start"])
         color, accent = look.get("color", "FFFFFF"), look.get("accent", "F4C44E")
-        halo = bool(look.get("halo", True))  # off on plain backgrounds, where it reads as a shadow
+        light_text = sum(int(color[i:i + 2], 16) for i in (0, 2, 4)) > 380
+        halo = bool(look.get("halo", light_text))  # a dark edge helps pale letters; around dark ones it is a smudge
         if b["top"]:
             beat["top"] = line(b["top"], fonts["italic"], SMALL, color, accent, halo=halo)[0]
         if b["big"] and room >= MIN_ROOM:
@@ -480,8 +505,11 @@ def main(job_file):
             boxed = look.get("caption_box")
             beat["bottom"], width = line(bottom, fonts["regular"], LOWER, look.get("caption_color", color), accent,
                                          SAFE_RIGHT - SAFE_LEFT - (76 if boxed else 0), halo and not boxed)
-            if boxed:
-                beat["box"] = label(width, boxed)
+            if boxed:  # one box per number of words on screen, so it grows with the line and is never half empty
+                first = beat["bottom"][0]
+                left = first[1] - first[0]["w"] / 2
+                beat["box"] = [(label(dx + s["w"] / 2 - left, boxed), (left + dx + s["w"] / 2) / 2, when)
+                               for s, dx, when in beat["bottom"]]
         beats.append(beat)
 
     job["state"] = {"track": track, "take": take, "drop": drop, "beats": beats,

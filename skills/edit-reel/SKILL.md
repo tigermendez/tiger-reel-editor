@@ -79,7 +79,8 @@ project per moment. Steps and cautions: `references/long-to-shorts.md`.
   punch in to chest-up: render at 1.5x width (`"width": 1620`) and `ff crop` a 1080x1920 window around the face
   (`reel.py face --json` gives its position) — sharper than upscaling a 1080 export.
 - **Cuts:** `reel.py silences <video>` lists pauses; repeated takes stay in the transcript on purpose — keep the
-  last good take unless told otherwise. Cut with `ff cut --segments ...` or `ff silence ...`. A cut where the
+  last good take unless told otherwise. If `transcribe` reports **voice with no words**, the text is incomplete there:
+  transcribe each of those stretches on its own before choosing. Cut with `ff cut --segments ...` or `ff silence ...`. A cut where the
   intonation keeps going sounds forced: suggest re-recording that line instead.
 - **Reels made of pieces** (camera + a voice recorded apart + screenshots or screen recordings): build each piece
   to the exact length of what is heard, then join with no transitions. Recipes: `references/pieces.md`. Three
