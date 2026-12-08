@@ -94,7 +94,8 @@ project per moment. Steps and cautions: `references/long-to-shorts.md`.
   match the request to `references/effects.md` (`reel.py fx …`), time it from the words, and keep it to one
   effect per idea. A new effect they show you gets built and added to the catalogue with its phrase.
 - **"Behind me" style** (background changed, big words behind the head, word by word): when they ask for it, in any
-  words, or show a reel that does it, follow `references/behind.md`: cut first, they choose the big words,
+  words, or show a reel that does it, follow `references/behind.md`: first recommend filming on a plain wall with
+  nothing right behind them (it decides how clean the cutout looks), cut, they choose the big words,
   `reel.py behind plan`, show it, preview, then `reel.py behind render`.
 - **Fixed text** (a hook or a sentence that stays on screen, not captions): `reel.py text <video> "a *marked*
   word" -o <out> --font <file> --color --accent --y --start --end`; `--fisheye 0.25` bulges it like a lens (the

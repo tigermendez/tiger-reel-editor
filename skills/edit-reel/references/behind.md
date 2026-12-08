@@ -4,6 +4,13 @@ You cut out, a new background, words that appear as you say them and the key wor
 Say it like: "el estilo detrás de mí", "pon las palabras detrás de mí", "behind me style", "change my background and
 put big words behind me", or show a reel that does it.
 
+## Tell them first: a better backdrop gives a better edit
+
+In their words, short, before you start: "This looks much cleaner if you film in front of a plain wall, with nothing
+right behind you (no chair back, plant or door frame) and clothes of a different colour than the wall. Can you film it
+like that?" If it is already filmed, go ahead with what there is, and say which stretches may show flaws and that the
+next take on a plain wall will look better.
+
 ## Steps
 
 0. **Frame chest-up before anything.** A 4K take can be cropped closer with no loss: get the face position
