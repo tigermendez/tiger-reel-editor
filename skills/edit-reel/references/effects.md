@@ -23,6 +23,7 @@ second a key word starts. One effect per idea; a reel with an effect every secon
 | "se rompió" / "glitch here" | A very short RGB-split glitch (red and blue slide apart), for one broken moment | `reel.py fx glitch <video> -o <out> --at <s> [--dur 0.35] [--amount 22]` |
 | "en blanco y negro hasta el remate" / "black and white, then colour" | B&W (or blurred) until the reveal, then colour | `reel.py fx reveal <video> -o <out> --at <s> [--mode bw\|blur]` |
 | "look de película" / "film look" | Soft grain and a vignette (aesthetic reels, not tutorials) | `reel.py fx film <video> -o <out>` |
+| "mejora la imagen" / "que se vea más profesional" / "make it look better" | Less grain, light and colour fixed from what is measured, sharper, soft vignette; with a before / after picture. Run it on the footage **before** any text or captions | `reel.py fx enhance <video> -o <out> [--strength soft\|normal\|strong] [--compare antes-despues.jpg]` |
 | "texto detrás de mi cabeza" / "text behind my head" | Big word between the background and the person | `reel.py cutout` + layers (`references/graphics.md`) |
 | "subtítulos palabra por palabra" / "word-by-word captions" | 1–2 words at a time, the spoken one in another colour | `reel.py captions … --words 2 --accent FFD400` |
 | "fondo borroso" / "blurred background" (wide video) | The same video blurred behind, filling 9:16 | `ff fit <video> --aspect 9:16 --fit blur` |
@@ -33,6 +34,8 @@ Sounds that go with them (`reel.py sfx --list`): `whoosh` for things that slide 
 
 Drawn marks (a circle, an underline, an arrow drawn over what you point at) are best as a HyperFrames layer: its
 blocks include marker highlights, circles and scribbles (`reel.py hf catalog`), timed to the word like any graphic.
+
+**Enhance rule:** it polishes a shot, it does not rescue one. Show the before / after picture and let the person pick the strength. If the shot is dark or noisy, say that light from a window facing them will do more than any filter.
 
 **Glitch rule:** one per reel, 0.2–0.5 s, only on a moment that is really "broken" (an error, a joke where the
 video "fails"). Apply it to the clean cut **before** burning captions and the progress bar, or it doubles the

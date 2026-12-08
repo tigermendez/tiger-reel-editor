@@ -12,6 +12,7 @@ FFmpeg (+ ffmpeg-skill for freeze and speed). Called by `reel.py fx <effect> ...
   glitch  <video> -o out --at 12.0 [--dur 0.35] [--amount 22]                     RGB-split glitch for "it broke"
   reveal  <video> -o out --at 1.5 [--mode bw|blur]                                B&W / blurred until the reveal
   film    <video> -o out [--grain 8] [--vignette 5]                               soft grain + vignette
+  enhance <video> -o out [--strength normal] [--compare pic.jpg]                  cleaner, sharper picture
   progress <video> -o out [--color F8C300]                                        progress bar over the reel
   bubble  <screen> <face> -o out [--corner bottom-right]                          your face in a round bubble
   stack   <top> <bottom> -o out                                                    screen on top, you below
@@ -245,6 +246,61 @@ def film(a):
     print(f"film look (grain {a.grain}, vignette PI/{a.vignette}) → {a.output}")
 
 
+def picture_stats(video):
+    """Mean brightness, tonal range and saturation (0-1), measured on two frames per second."""
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-an", "-vf",
+                        "fps=2,format=yuv420p,signalstats,metadata=print:file=-", "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    values = {}
+    for line in r.stdout.splitlines():
+        key, _, value = line.partition("=")
+        if key.startswith("lavfi.signalstats."):
+            values.setdefault(key.rsplit(".", 1)[1], []).append(float(value))
+    if r.returncode or "YAVG" not in values:
+        sys.exit(f"error: could not measure the picture: {r.stderr.strip()[-400:]}")
+    mean = {k: sum(v) / len(v) / 255 for k, v in values.items()}
+    return mean["YAVG"], mean["YHIGH"] - mean["YLOW"], mean["SATAVG"]
+
+
+STRENGTH = {"soft": 0.5, "normal": 1.0, "strong": 1.6}
+
+
+def enhance_filter(brightness, spread, saturation, strength):
+    """Clean grain, correct what the measurement says is off (never much), then crisp and frame the picture."""
+    k = STRENGTH[strength]
+    gamma = 1.0
+    if brightness < 0.42:  # dark: lift the midtones, more the darker it is
+        gamma = 1 + min(0.42 - brightness, 0.15) * 1.2 * k
+    elif brightness > 0.65:  # very bright: pull back a little
+        gamma = 1 - 0.04 * k
+    contrast = 1 + (0.05 if spread < 0.55 else 0.02) * k
+    colour = 1 + (0.12 if saturation < 0.10 else 0.06 if saturation < 0.20 else 0.0) * k
+    shadow, light = 0.25 - 0.015 * k, 0.75 + 0.015 * k  # gentle S-curve
+    if brightness < 0.42 or brightness > 0.65:  # the curve would undo the exposure fix
+        shadow, light = 0.25, 0.75
+    return (f"hqdn3d={1.5 * k:.2f}:{1.5 * k:.2f}:{3 * k:.2f}:{3 * k:.2f},"
+            f"curves=master='0/0 0.25/{shadow:.3f} 0.75/{light:.3f} 1/1',"
+            f"eq=gamma={gamma:.3f}:contrast={contrast:.3f}:saturation={colour:.3f},"
+            f"unsharp=5:5:{0.55 * k:.2f}:5:5:0")
+
+
+def enhance(a):
+    """A cleaner, more finished picture: less grain, measured light and colour fixes, sharpness, soft vignette."""
+    brightness, spread, saturation = picture_stats(a.video)
+    chain = enhance_filter(brightness, spread, saturation, a.strength)
+    if brightness >= 0.42:  # a vignette on a dark shot only makes it darker
+        chain += f",vignette=angle=PI/{ {'soft': 9, 'normal': 7, 'strong': 6}[a.strength] }"
+    encode(["-i", a.video], f"[0:v]{chain}[v]", a.output)
+    print(f"enhance ({a.strength}; brightness {brightness:.2f}, range {spread:.2f}, colour {saturation:.2f}) → "
+          f"{a.output}")
+    if a.compare:
+        at = f"{seconds(a.video) / 2:.3f}"
+        ffmpeg("-ss", at, "-i", a.video, "-ss", at, "-i", a.output, "-filter_complex",
+               "[0:v]pad=iw+12:ih:0:0:white[l];[l][1:v]hstack[v]", "-map", "[v]", "-frames:v", "1", "-q:v", "2",
+               a.compare)
+        print(f"compare (before left, after right) → {a.compare}")
+
+
 def progress(a):
     """A thin bar that fills from left to right over the whole reel, kept above the app's bottom bar."""
     w, h = size(a.video)
@@ -388,6 +444,11 @@ def main(argv):
     q.add_argument("-o", "--output", required=True)
     q.add_argument("--grain", type=int, default=8)
     q.add_argument("--vignette", type=int, default=5, help="PI/N: smaller N = darker edges (5)")
+    q = sub.add_parser("enhance", help="cleaner, sharper, better lit picture")
+    q.add_argument("video")
+    q.add_argument("-o", "--output", required=True)
+    q.add_argument("--strength", choices=list(STRENGTH), default="normal")
+    q.add_argument("--compare", help="also save a before / after picture (.jpg)")
     q = sub.add_parser("progress", help="a bar that fills over the whole reel")
     q.add_argument("video")
     q.add_argument("-o", "--output", required=True)
@@ -424,6 +485,6 @@ def main(argv):
         if f and not Path(f).is_file():
             sys.exit(f"error: file not found: {f}")
     {"zoom": zoom, "shake": shake, "freeze": freeze, "speed": speed, "split": split, "focus": focus,
-     "pushin": pushin, "flash": flash, "glitch": glitch, "reveal": reveal, "film": film, "progress": progress, "bubble": bubble,
+     "pushin": pushin, "flash": flash, "glitch": glitch, "reveal": reveal, "film": film, "enhance": enhance, "progress": progress, "bubble": bubble,
      "stack": stack, "backdrop": backdrop, "emoji": emoji}[a.effect](a)
     return 0

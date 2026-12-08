@@ -12,5 +12,7 @@ This repository contains no third-party code. At install time, `reel.py setup` d
 | [HyperFrames](https://github.com/heygen-com/hyperframes) 0.9.27 by HeyGen (graphics module) | Apache-2.0 | Pinned npm package; renders HTML graphics with its own headless Chrome |
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (voice module) | MIT / Apache-2.0 | Clean voice |
 
+`reel.py fx enhance` is this project's own code; the idea of measuring each clip and correcting it only a little comes from [video-use](https://github.com/browser-use/video-use) (MIT, Browser Use).
+
 No music or sample sound effects are included. The starter effects are synthesised at setup from FFmpeg's
 generators (`skills/edit-reel/scripts/sfx.py`), part of this MIT project. See `skills/edit-reel/references/sounds.md`.
