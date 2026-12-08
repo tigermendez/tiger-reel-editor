@@ -30,6 +30,7 @@ Then open Claude Code in a folder with your video and say: *"Edit this clip into
 | **Sound level** | The final mix to Instagram's −14 LUFS without distortion, even when camera and voice were recorded apart | FFmpeg |
 | **Final review** | 1080×1920, 30 fps, H.264/AAC, loudness, true peak, length — pass/fail, plus a contact sheet to look at | FFmpeg |
 | **Graphics** *(optional)* | Titles, list counters and cards timed to your words, checked so nothing covers your face; text behind your head | HyperFrames |
+| **"Behind me" style** | Cuts you out, blurs your room or puts you somewhere else, words appear as you say them and the key word goes behind your head, placed from where your head really is (with a preview to check) | Apple Vision (Mac) · HyperFrames |
 | **Long video → reels** | Reads a whole podcast or live, proposes the best moments by what is said, you pick, each becomes a reel | Whisper |
 | **Effects by name** | "Zoom on this word", "zoom into this part of the screen", "my face in a bubble", "put me in front of this page", "progress bar", "pop an emoji", "glitch on the broken moment", "freeze with a record scratch", "slow motion here", "before and after", "typewriter text", "curvy letters"… just say it | FFmpeg |
 | **Sound effects** | A starter set made from scratch (whoosh, pop, ding…), placed at exact times under your voice | FFmpeg |
@@ -130,7 +131,7 @@ All through one entry point: `python3 skills/edit-reel/scripts/reel.py <command>
 
 ```
 setup · doctor · new · study · transcribe · fix · align · words · captions · text · fx · font · silences · face · sfx · level
-review · voice · overlaps · cutout
+review · voice · overlaps · cutout · behind
 ff <ffmpeg-skill tool> · hf <HyperFrames command>
 ```
 
@@ -139,7 +140,7 @@ ff <ffmpeg-skill tool> · hf <HyperFrames command>
 Every push runs the full flow on **macOS and Windows** in GitHub Actions, on clean machines: install the core and
 graphics modules from scratch, then a synthetic talking clip through transcription, word timings, the
 listen-to list, silences, captions (centred, per-shot heights), re-alignment after a fix, a cut made of pieces,
-burned captions, Reels export, loudness, sound effects, face check, graphics overlap check, a transparent graphics
+burned captions, the "behind me" style (with ready-made cutouts), Reels export, loudness, sound effects, face check, graphics overlap check, a transparent graphics
 layer, cutout and the final review — plus the error cases (no sound, missing file). See [`tests/`](tests).
 It has also been used end to end on real reels (talking head with list graphics; camera + voice-over + screen
 recordings), compared side by side with versions edited by hand.

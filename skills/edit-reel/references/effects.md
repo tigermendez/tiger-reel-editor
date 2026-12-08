@@ -23,7 +23,8 @@ second a key word starts. One effect per idea; a reel with an effect every secon
 | "se rompió" / "glitch here" | A very short RGB-split glitch (red and blue slide apart), for one broken moment | `reel.py fx glitch <video> -o <out> --at <s> [--dur 0.35] [--amount 22]` |
 | "en blanco y negro hasta el remate" / "black and white, then colour" | B&W (or blurred) until the reveal, then colour | `reel.py fx reveal <video> -o <out> --at <s> [--mode bw\|blur]` |
 | "look de película" / "film look" | Soft grain and a vignette (aesthetic reels, not tutorials) | `reel.py fx film <video> -o <out>` |
-| "texto detrás de mi cabeza" / "text behind my head" | Big word between the background and the person | `reel.py cutout` + layers (`references/graphics.md`) |
+| "el estilo detrás de mí" / "behind me style" · "cámbiame el fondo y pon palabras grandes" | You cut out on a new background, words as you say them, the key word behind your head | `reel.py behind plan` + `render` (`references/behind.md`) |
+| "texto detrás de mi cabeza" / "text behind my head" | One big word between the background and the person | `reel.py behind` with `--background keep`; custom graphics: `reel.py cutout` + layers (`references/graphics.md`) |
 | "subtítulos palabra por palabra" / "word-by-word captions" | 1–2 words at a time, the spoken one in another colour | `reel.py captions … --words 2 --accent FFD400` |
 | "fondo borroso" / "blurred background" (wide video) | The same video blurred behind, filling 9:16 | `ff fit <video> --aspect 9:16 --fit blur` |
 | "acércame" / "punch in to chest-up" | A tighter frame from a wide shot | `references/pieces.md` (camera) |

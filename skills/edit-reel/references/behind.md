@@ -1,0 +1,109 @@
+# The "behind me" style
+
+You cut out, a new background, words that appear as you say them and the key word BEHIND your head, big.
+Say it like: "el estilo detrás de mí", "pon las palabras detrás de mí", "behind me style", "change my background and
+put big words behind me", or show a reel that does it.
+
+## Steps
+
+1. **Finish the cut first** (takes chosen, pauses trimmed) and get its words: `reel.py words` or `transcribe` on the
+   cut. Check spelling now: words are drawn exactly as written.
+2. **Ask for the big words** (suggest 1 per sentence: a number, a result, the twist) and let the person choose.
+3. `reel.py behind plan out/cut.words.json --big "1.200,seis" -o out/layout.json` prints what is on screen at each
+   moment. Show that list in plain words and edit the JSON for what they change.
+4. **Preview before rendering**: `reel.py behind render out/cut.mp4 out/layout.json -o out/preview.jpg
+   --preview 0,3,6` and look at the sheet (add one moment per big word).
+5. Render: same command without `--preview`, `-o out/cut_behind.mp4`. Then sounds, `reel.py level`, `reel.py review`
+   and `reel.py face`.
+
+The cutout is kept in `out/<video>.mattes/` and reused while the video does not change, so layout changes are quick.
+On an M4 a 8 s clip takes about 30 s the first time. Up to 120 s per clip.
+
+## Backgrounds (`--background`)
+
+| Value | What you get | When |
+|---|---|---|
+| `blur` (default) | Their own room, out of focus and darker | Most reels: looks real, needs nothing |
+| `keep` | The video untouched, the big word slips behind the head | A nice room **and** air above the head (they cannot be moved down; without room the big words go under the chin and it says so) |
+| a picture or video file | That place instead of theirs | They bring the picture (or ask you to make one) |
+
+A drawn or illustrated background looks fake next to a real person: prefer a real photo (a dim office or studio at
+night with a warm lamp looks premium) or a plain colour. With a new background the person is tinted towards it
+(`--light none` to stop) and moved down if the word needs room. No drop shadow is added: it reads as a smudge.
+
+## The look that works
+
+Plain wall, a top that contrasts with it, framed chest-up (crop a 4K take before this step), then a photo with:
+
+```json
+"halo": false, "background_blur": 5, "background_dim": 0.9, "background_zoom": 0.09
+```
+
+`halo` is the dark edge around the letters (on by default; off on calm backgrounds). `background_blur` and
+`background_dim` push a photo back; `background_zoom` slowly moves it, which gives depth. Big words build up letter by
+letter (`"big_entrance": "word"` to bring them in whole); the one at second 0 is whole, so the first frame reads.
+On a pale background give captions that cross the body a box: `"caption_box": "1F5FD0", "caption_color": "FFFFFF"`.
+`caption_y` fixes their height when a microphone or hands are in the way.
+
+Use only photos they may use (their own, or a free-licence site) and keep the source next to the file.
+
+## Changing the backdrop as they talk
+
+Add `scenes` to the layout: each one starts at a second (use the start of a beat) and lasts until the next. A scene's
+`background` is a plain colour (`"#1F4A45"`) or a picture (path next to the layout), and it can carry its own `color`,
+`accent`, `caption_color`, `caption_box`, `halo`, `light`, `background_blur`, `background_dim`, `background_zoom`.
+A small zoom kick marks each change (`"scene_punch": 0` to stop). `--background` is used before the first scene.
+
+```json
+"scenes": [{"start": 0, "background": "office.jpg", "background_blur": 5, "background_dim": 0.82},
+           {"start": 1.9, "background": "#A94F34", "color": "FFF3E0", "accent": "FFD36B", "light": "none"},
+           {"start": 4.1, "background": "#1F4A45", "light": "none"}]
+```
+
+One change per idea, about every 1.5 to 3 seconds. Colours that work: deep green `#1F4A45`, terracotta `#A94F34`,
+warm cream `#E9E5DC` (with dark text `1B1F27` and a caption box). Photos of an elegant office look better than desks
+full of screens.
+
+## Editing the layout
+
+```json
+{"color": "F7ECD0", "accent": "F4C44E", "big_font": "Bebas Neue", "font": "Instrument Serif",
+ "beats": [{"start": 0.0, "end": 2.4, "top": [["I", 0.0], ["checked", 0.0]], "big": ["1,200", 0.0],
+            "bottom": [["*pages*", 1.56]]}],
+ "props": []}
+```
+
+A beat is what is on screen at once; each word has the second it appears. `*word*` paints it with the accent colour.
+Fonts are names (the project's `fonts/`, else Google Fonts) or file paths.
+
+## A chair, a guitar, a table
+
+The cutout finds people only. Framed chest-up that is what you want. In a wider shot a chair disappears and they
+seem to float: add it to `props`: rough polygons in the
+1080x1920 frame, refined automatically on one frame of the range. Extract a frame, look at it, write the points:
+
+```json
+"props": [{"start": 0, "end": 5.0, "polygons": [[[175,800],[240,628],[700,650],[690,1300],[190,1370]]]}]
+```
+
+The camera and the object must hold still; give one entry per take (a chair moves between takes). Preview and adjust.
+
+## Check with your eyes
+
+- Every big word readable: hair over the bottom of an E turns it into an F. Shorter words and more air above the head
+  help.
+- Hair and fast hands: look at the frames around quick gestures.
+- Nothing on the face. Words stay inside Instagram's safe area on their own.
+
+## Filming for it
+
+Camera still, room above the head (about a fifth of the frame), a plain wall behind, and clothes that contrast with
+everything behind them. Best standing or on a stool: a dark chair back behind a dark top is what the cutout gets wrong
+(little shapes that move by the shoulders and elbows). If it is already filmed like that and the take is 4K, crop
+closer until the chair is out of the frame; the edges below the chin are also smoothed on their own.
+
+## Cutout quality
+
+On a Mac it uses Apple's Vision framework (needs the Swift compiler that comes with Xcode Command Line Tools), the
+best on hair. On macOS 14+ it combines Apple's person and subject cutouts, which removes the chair behind them. Elsewhere, or with `--engine hyperframes`, it uses the `graphics` module's model: usable, rougher on
+hair and slower. Say so before promising the look.

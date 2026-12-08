@@ -10,6 +10,8 @@ This repository contains no third-party code. At install time, `reel.py setup` d
 | [WhisperX](https://github.com/m-bain/whisperX) | BSD-2-Clause | Word timings (wav2vec2 alignment models from torchaudio/Hugging Face, each under its own licence) |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) + BlazeFace short range | Apache-2.0 | Face check |
 | [HyperFrames](https://github.com/heygen-com/hyperframes) 0.9.27 by HeyGen (graphics module) | Apache-2.0 | Pinned npm package; renders HTML graphics with its own headless Chrome |
+| Bebas Neue and Instrument Serif ([Google Fonts](https://github.com/google/fonts)) | OFL | Default fonts of the "behind me" style, downloaded on first use |
+| Apple Vision (part of macOS) | Apple's system framework | Person cutout for the "behind me" style, compiled on your Mac |
 | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) (voice module) | MIT / Apache-2.0 | Clean voice |
 
 No music or sample sound effects are included. The starter effects are synthesised at setup from FFmpeg's

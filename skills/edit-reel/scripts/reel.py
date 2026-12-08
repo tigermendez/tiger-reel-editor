@@ -25,6 +25,8 @@
   reel.py ff                                                         where ffmpeg-skill's own SKILL.md is
   reel.py hf <args...>                                               pinned HyperFrames CLI (module 'graphics'): init, render, lint...
   reel.py cutout <video> -o person.webm                              the person alone, transparent (text behind the head)
+  reel.py behind plan <words.json> --big a,b -o layout.json          the key word behind your head: plan it…
+  reel.py behind render <video> layout.json -o out.mp4               …then cut you out, new background, words
   reel.py overlaps <composition> [--face face.json]                  graphics that overlap each other or cover the face
 """
 import argparse
@@ -596,6 +598,12 @@ def cmd_cutout(rest):
     return 0
 
 
+def cmd_behind(rest):
+    """The 'behind me' style (see behind_run.py)."""
+    import behind_run
+    return behind_run.main(rest)
+
+
 def cmd_study(rest):
     p = argparse.ArgumentParser(prog="reel.py study", description=(
         "Measure an example video so its style can be written down as a recipe: the first 3 s frame by frame (the "
@@ -817,7 +825,7 @@ def cmd_sfx(rest):
 COMMANDS = {"setup": cmd_setup, "doctor": cmd_doctor, "new": cmd_new, "transcribe": cmd_transcribe,
             "align": cmd_align, "fix": cmd_fix, "words": cmd_words, "captions": cmd_captions, "text": cmd_text, "fx": cmd_fx, "silences": cmd_silences, "face": cmd_face,
             "review": cmd_review, "voice": cmd_voice, "ff": cmd_ff,
-            "hf": cmd_hf, "overlaps": cmd_overlaps, "cutout": cmd_cutout, "font": cmd_font, "study": cmd_study, "level": cmd_level, "sfx": cmd_sfx}
+            "hf": cmd_hf, "overlaps": cmd_overlaps, "cutout": cmd_cutout, "behind": cmd_behind, "font": cmd_font, "study": cmd_study, "level": cmd_level, "sfx": cmd_sfx}
 
 
 def main():
