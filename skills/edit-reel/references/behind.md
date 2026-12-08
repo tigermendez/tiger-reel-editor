@@ -4,12 +4,13 @@ You cut out, a new background, words that appear as you say them and the key wor
 Say it like: "el estilo detrás de mí", "pon las palabras detrás de mí", "behind me style", "change my background and
 put big words behind me", or show a reel that does it.
 
-## Tell them first: a better backdrop gives a better edit
+## Tell them first: film it standing, with nothing behind
 
-In their words, short, before you start: "This looks much cleaner if you film in front of a plain wall, with nothing
-right behind you (no chair back, plant or door frame) and clothes of a different colour than the wall. Can you film it
-like that?" If it is already filmed, go ahead with what there is, and say which stretches may show flaws and that the
-next take on a plain wall will look better.
+This style needs it. In their words, short, before you start: "For this look, film standing in front of a plain wall,
+with no chair and nothing right behind you, and clothes of a different colour than the wall. Otherwise bits of whatever
+is behind you show around your arms. Can you film it like that?" If it was filmed seated or with things behind, say
+plainly that it will not look clean and recommend filming it again; edit that take only if they still want to, and say
+where it shows flaws (look between the arms and the body, frame by frame).
 
 ## Steps
 
@@ -126,7 +127,7 @@ If it still shows, cut that gesture or film it again, and tell the person.
 ## Filming for it
 
 Camera still, room above the head (about a fifth of the frame), a plain wall behind, and clothes that contrast with
-everything behind them. Best standing or on a stool: a dark chair back behind a dark top is what the cutout gets wrong
+everything behind them. Standing, never in a chair: a dark chair back behind a dark top is what the cutout gets wrong
 (little shapes that move by the shoulders and elbows). If it is already filmed like that and the take is 4K, crop
 closer until the chair is out of the frame; the edges below the chin are also smoothed on their own.
 
@@ -135,4 +136,4 @@ closer until the chair is out of the frame; the edges below the chin are also sm
 On a Mac it uses Apple's Vision framework (needs the Swift compiler that comes with Xcode Command Line Tools), the
 best on hair. On macOS 14+ it combines Apple's person and subject cutouts, which removes the chair behind them. Elsewhere, or with `--engine hyperframes`, it uses the `graphics` module's model: usable, rougher on
 hair and slower, and **it keeps a chair back** as part of the person (seen on a real take). Say so before promising
-the look; on Windows ask them to film standing or on a stool, with nothing right behind them.
+the look; on Windows ask them to film standing, with no chair and nothing right behind them.
