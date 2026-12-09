@@ -86,6 +86,26 @@ warm cream `#E9E5DC` (with dark text `1B1F27` and a caption box).
 city window) with two or three plain colours looks much richer than colours alone, and photos beat desks full of
 screens. Ask for their own pictures, or ask permission to download free-licence ones and note where each came from.
 
+## Two effects to offer (one of each at most per reel)
+
+**Words that circle the head** ("las letras girando en mi cabeza", "words around my head"): the opening words travel on
+a ring, in front over the forehead and faded behind, the one being said highlighted; then the big word lands.
+`reel.py behind plan words.json --big "Matrix" --orbit -o layout.json` marks that beat `"orbit": true` and keeps the
+real second of each word. It reads best with 3 to 6 words; said in under a second it flies by, so say so.
+
+**Code rain** ("como en Matrix", "falling code behind me"): a scene with `"background": "code-rain"` puts falling
+green code behind them, a glow round their outline and green words. **They keep their own colour: do not tint the
+person.** Start it on the second the word that calls for it is said, and start another scene to leave it:
+
+```json
+"scenes": [{"start": 0, "background": "office.jpg", "background_blur": 6},
+           {"start": 0.94, "background": "code-rain"},
+           {"start": 3.03, "background": "studio.jpg", "background_blur": 6}]
+```
+
+`rain_color` changes the colour (`"3DFF7A"`); `rim` changes or removes (`false`) the glow, and works on any new
+background. Use the rain only when what they say asks for it.
+
 ## Editing the layout
 
 ```json

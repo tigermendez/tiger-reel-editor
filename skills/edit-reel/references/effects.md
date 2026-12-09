@@ -25,6 +25,8 @@ second a key word starts. One effect per idea; a reel with an effect every secon
 | "look de película" / "film look" | Soft grain and a vignette (aesthetic reels, not tutorials) | `reel.py fx film <video> -o <out>` |
 | "mejora la imagen" / "que se vea más profesional" / "make it look better" | Less grain, light and colour fixed from what is measured, sharper, soft vignette; with a before / after picture. Run it on the footage **before** any text or captions | `reel.py fx enhance <video> -o <out> [--strength soft\|normal\|strong] [--compare antes-despues.jpg]` |
 | "el estilo detrás de mí" / "behind me style" · "cámbiame el fondo y pon palabras grandes" | You cut out on a new background, words as you say them, the key word behind your head | `reel.py behind plan` + `render` (`references/behind.md`) |
+| "las letras girando en mi cabeza" / "words circling my head" | The opening words travel round the head as they are said | `reel.py behind plan … --orbit` (`references/behind.md`) |
+| "como en Matrix" / "code rain behind me" | Falling green code behind you, a glow round you, your own colour | scene `"background": "code-rain"` (`references/behind.md`) |
 | "texto detrás de mi cabeza" / "text behind my head" | One big word between the background and the person | `reel.py behind` with `--background keep`; custom graphics: `reel.py cutout` + layers (`references/graphics.md`) |
 | "subtítulos palabra por palabra" / "word-by-word captions" | 1–2 words at a time, the spoken one in another colour | `reel.py captions … --words 2 --accent FFD400` |
 | "fondo borroso" / "blurred background" (wide video) | The same video blurred behind, filling 9:16 | `ff fit <video> --aspect 9:16 --fit blur` |

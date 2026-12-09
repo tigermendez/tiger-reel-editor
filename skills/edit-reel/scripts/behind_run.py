@@ -108,13 +108,19 @@ def render(a):
         if "start" not in scene:
             sys.exit("error: every scene needs a 'start' second")
         own = scene.get("background")
+        for key in ("rain_color", "rim"):
+            value = scene.get(key)
+            if value and (len(str(value)) != 6 or any(c not in "0123456789abcdefABCDEF" for c in str(value))):
+                sys.exit(f"error: scene {key} {value} should look like 3DFF7A")
+        if own == "code-rain":
+            continue
         if own and own.startswith("#"):
             if len(own) != 7 or any(c not in "0123456789abcdefABCDEF" for c in own[1:]):
                 sys.exit(f"error: scene colour {own} should look like #1F4A45")
         elif own:
             found = next((p for p in (layout_file.parent / own, Path(own)) if p.is_file()), None)
             if not found or found.suffix.lower() not in PICTURES:
-                sys.exit(f"error: scene background {own}: use #RRGGBB or a picture that exists")
+                sys.exit(f"error: scene background {own}: use #RRGGBB, code-rain or a picture that exists")
             scene["background"] = str(found.resolve())
     layout.get("scenes", []).sort(key=lambda s: s["start"])
     seconds = duration(video)
@@ -199,6 +205,7 @@ def main(argv):
     q.add_argument("--big", required=True, help="the words to put behind the head, in the order said: 'seis,arregla'")
     q.add_argument("-o", "--output", required=True)
     q.add_argument("--no-hook", action="store_true", help="do not show the first words from frame 0")
+    q.add_argument("--orbit", action="store_true", help="the words before the first big word circle the head as said")
     q = sub.add_parser("render", help="video + layout.json -> video (or a preview sheet)")
     q.add_argument("video", help="the final cut, vertical, with its sound")
     q.add_argument("layout")
@@ -215,7 +222,7 @@ def main(argv):
         if not Path(a.words).is_file():
             sys.exit(f"error: {a.words} not found")
         try:
-            layout = behind_plan.write(a.words, [w.strip() for w in a.big.split(",") if w.strip()], a.output, not a.no_hook)
+            layout = behind_plan.write(a.words, [w.strip() for w in a.big.split(",") if w.strip()], a.output, not a.no_hook, a.orbit)
         except ValueError as e:
             sys.exit(f"error: {e}")
         for b in layout["beats"]:

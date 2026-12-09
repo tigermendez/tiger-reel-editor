@@ -53,6 +53,14 @@ def moved(video, first, second):
     return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 
+def pixel(video, n, x, y):
+    """The colour (r, g, b) averaged over a small patch of frame n."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf",
+                          f"select=eq(n\\,{n}),format=rgb24,crop=60:60:{x}:{y}", "-frames:v", "1", "-f", "rawvideo",
+                          "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    return tuple(sum(raw[k::3]) / max(len(raw) // 3, 1) for k in range(3))
+
+
 def plan_checks():
     said = words("I checked 1,200 pages of small businesses and one in six is gone.")
     beats = behind_plan.plan(said, ["1,200", "six"])["beats"]
@@ -72,6 +80,14 @@ def plan_checks():
         check(False, "a big word that is never said is refused")
     except ValueError:
         check(True, "a big word that is never said is refused")
+    ring = behind_plan.plan(words("this is just like in Matrix when he fights"), ["Matrix"], orbit=True)["beats"][0]
+    check(ring["orbit"] and [i[1] for i in ring["top"]] == [0.0, 0.25, 0.5, 0.75, 1.0] and ring["big"][1] == 1.25,
+          "words that circle the head keep the second each is said")
+    try:
+        behind_plan.plan(words("Matrix is here"), ["Matrix"], orbit=True)
+        check(False, "orbit without words before the big word is refused")
+    except ValueError:
+        check(True, "orbit without words before the big word is refused")
 
 
 def main():
@@ -126,6 +142,22 @@ def main():
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         sh(*render, "-o", d / "moving.mp4")
         check(moved(d / "moving.mp4", 32, 55) > 6, "and moves when background_zoom asks for it")
+        # code rain: it moves, it is green, and the person keeps their own colour
+        layout["scenes"] = [{"start": 0, "background": "#808080", "light": "none"},
+                            {"start": 1.0, "background": "code-rain"}]
+        layout["props"] = []
+        layout["beats"][0]["orbit"] = True
+        layout["beats"][0]["big"][1] = 0.9
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "rain.mp4")
+        check(moved(d / "rain.mp4", 36, 55) > 1, "the code rain falls")
+        r, g, b = pixel(d / "rain.mp4", 45, 0, 1000)
+        check(g > r * 1.3 and g > b * 1.3, "and is green")
+        before, after = pixel(d / "rain.mp4", 20, 500, 1700), pixel(d / "rain.mp4", 45, 500, 1700)
+        check(max(abs(x - y) for x, y in zip(before, after)) < 25, "the person keeps their colour under the rain")
+        layout["scenes"] = [{"start": 0, "background": "code-rain", "rain_color": "green"}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        check("3DFF7A" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong rain colour is explained")
         layout["scenes"] = [{"start": 0, "background": "#zzz"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("#1F4A45" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong scene colour is explained")

@@ -35,6 +35,9 @@ GAP = 108            # small line to the top of the big word: room for tails (y,
 LOWER = 140          # caption size
 MAX_DROP = 430
 MIN_ROOM = 150       # less than this above the head and a word behind it would simply disappear
+RAIN, RAIN_GREEN = "code-rain", "3DFF7A"
+RAIN_CHARS = "0123456789ABCDEFHJKLNPRTXYZ+*=<>:"
+CELL_W, CELL_H = 30, 36
 G = {}
 
 
@@ -140,6 +143,89 @@ def rise(canvas, s, x, y, age):
         return
     p = ease(age / .28 + .1)
     paste(canvas, s, x, y + (1 - p) * 90, opacity=p, blur=(1 - p) * 9)
+
+
+# ---------- words that circle the head ----------
+def orbit_stamps(items, font_file, size, color, accent):
+    """The line laid along a ring, letter by letter: (word number, place along the line, plain, highlighted)."""
+    font = ImageFont.truetype(font_file, size)
+    letters, centres, times, pos = [], [], [], 0.0
+    for n, (text, when) in enumerate(items):
+        text, start = text.strip("*"), pos
+        for ch in text:
+            wide = font.getlength(ch)
+            letters.append((n, pos + wide / 2, stamp(ch, font_file, size, color), stamp(ch, font_file, size, accent)))
+            pos += wide
+        centres.append((start + pos) / 2)
+        times.append(when)
+        pos += font.getlength(" ") * 1.3
+    return {"letters": letters, "centres": centres, "times": times}
+
+
+def orbit(canvas, ring, t, until, cx, top, head, behind):
+    """The word being said faces the camera; the ones before slide round and pass behind the head. `behind` draws the
+    far half (call it before the person is pasted), otherwise the near half."""
+    times = np.maximum.accumulate(np.array(ring["times"] + [until]) + np.arange(len(ring["times"]) + 1) * 1e-4)
+    front = float(np.interp(t, times, ring["centres"] + [ring["centres"][-1] + 140]))
+    rx = min(max(head * .95, 300), 440)
+    ry = head * .21
+    cx = min(max(cx, SAFE_LEFT + rx * .9), W - SAFE_LEFT - rx * .9)
+    cy = top + head * .02
+    fade = min(max((until - t) / .08, 0.0), 1.0)
+    current = sum(t >= when - 1e-3 for when in ring["times"]) - 1
+    places = []
+    for n, pos, plain_stamp, lit in ring["letters"]:
+        when = ring["times"][n]
+        angle = np.pi / 2 - (pos - front) / rx
+        depth = float(np.sin(angle))
+        if t < when - 1e-3 or (depth < 0) != behind:
+            continue
+        appear = 1.0 if when == 0 else min(.35 + (t - when) / .08, 1.0)
+        places.append((depth, float(angle), appear, lit if n == current else plain_stamp))
+    for depth, angle, appear, s in sorted(places, key=lambda p: p[0]):
+        scale = .45 + .6 * (depth + 1) / 2
+        wide, high = scale * max(.18, abs(depth)), scale  # letters at the sides are seen edge-on
+        size = (max(int(s["a"].shape[1] * wide), 2), max(int(s["a"].shape[0] * high), 2))
+        small = {"rgb": cv2.resize(s["rgb"], size, interpolation=cv2.INTER_AREA),
+                 "a": cv2.resize(s["a"], size, interpolation=cv2.INTER_AREA), "cx": s["cx"] * wide, "cy": s["cy"] * high}
+        opacity = fade * appear * min(max((depth + .45) / .9, .08), 1.0)  # the far side is only a hint
+        paste(canvas, small, cx + rx * float(np.cos(angle)), cy + ry * depth, opacity=opacity)
+
+
+# ---------- code rain ----------
+def rain_setup():
+    """Glyphs drawn with OpenCV's own font (the same on every computer, half of them mirrored) and each column's fall."""
+    atlas = []
+    for k, ch in enumerate(RAIN_CHARS * 2):
+        cell = np.zeros((CELL_H, CELL_W), np.uint8)
+        cv2.putText(cell, ch, (5, CELL_H - 9), cv2.FONT_HERSHEY_SIMPLEX, .8, 255, 2, cv2.LINE_AA)
+        atlas.append(cell[:, ::-1] if k >= len(RAIN_CHARS) else cell)
+    rows, cols = H // CELL_H + 1, W // CELL_W
+    rng = np.random.default_rng(7)
+    return {"atlas": np.stack(atlas).astype(np.float32) / 255,
+            "speed": rng.uniform(14, 34, cols), "offset": rng.uniform(0, rows + 20, cols),
+            "length": rng.integers(8, 22, cols), "glyph": rng.integers(0, len(atlas), (rows, cols)),
+            "phase": rng.integers(0, 60, (rows, cols))}
+
+
+def code_rain(i, rgb_hex):
+    """Frame i of falling code on black. It depends only on i, so frames can be drawn in any order."""
+    if "rain" not in G:
+        G["rain"] = rain_setup()
+    r = G["rain"]
+    rows, cols = r["glyph"].shape
+    head = (r["offset"] + r["speed"] * (i / FPS)) % (rows + r["length"])
+    behind = head[None, :] - np.arange(rows)[:, None]
+    bright = np.where((behind >= 0) & (behind < r["length"]), 1 - behind / r["length"], 0).astype(np.float32)
+    colour = np.array([int(rgb_hex[k:k + 2], 16) for k in (4, 2, 0)], np.float32) / 255
+    tint = bright[..., None] * colour
+    tint[(behind >= 0) & (behind < 1)] = colour * .2 + .8  # the leading character is almost white
+    glyph = (r["glyph"] + (i + r["phase"]) // 12 * 7) % len(r["atlas"])
+    cells = r["atlas"][glyph][..., None] * tint[:, :, None, None, :]
+    picture = cells.transpose(0, 2, 1, 3, 4).reshape(rows * CELL_H, cols * CELL_W, 3)
+    out = np.zeros((H, W, 3), np.float32)
+    out[:min(H, rows * CELL_H), :cols * CELL_W] = picture[:H]
+    return out * .62
 
 
 # ---------- analysis ----------
@@ -343,10 +429,19 @@ def scene_at(job, t):
     """The look at second t: the layout's settings, overridden by the last scene that has started."""
     look = {k: v for k, v in job["layout"].items() if k not in ("beats", "scenes", "props")}
     look["since"] = 0.0
+    rain = None
     for scene in job["layout"].get("scenes", []):
         if t >= scene["start"] - 1e-3:
+            if scene.get("background") == RAIN:
+                rain = scene
+                continue
+            rain = None
             look = {**{k: v for k, v in look.items() if k not in ("background", "caption_box")}, **scene,
                     "since": scene["start"]}
+    if rain:  # its own colours, without handing them on to the scenes after it
+        green = rain.get("rain_color", RAIN_GREEN)
+        look = {**{k: v for k, v in look.items() if k != "caption_box"}, "color": "E6FFEC", "accent": green,
+                "caption_color": "E6FFEC", "light": "none", "rim": green, **rain, "since": rain["start"]}
     return look
 
 
@@ -359,7 +454,9 @@ def init(job):
 
 def background(i, img, alpha):
     look = scene_at(G["job"], i / FPS)
-    own = look.get("background")  # this scene's own backdrop: "#1F4A45" or a picture
+    own = look.get("background")  # this scene's own backdrop: "#1F4A45", "code-rain" or a picture
+    if own == RAIN:
+        return code_rain(i, look.get("rain_color", RAIN_GREEN))
     kind = "file" if own else G["job"]["background"]
     if kind == "keep":
         return img.copy()
@@ -418,6 +515,18 @@ def compose(i):
         m = np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H * .4 * (1 - z)]])
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     beat = next((b for b in G["beats"] if b["start"] - 1e-3 <= t < b["end"] - 1e-3), None)
+    rain = look.get("background") == RAIN
+    if replaced and look.get("rim"):  # a glow round the person, on the backdrop only
+        solid = (a > .5).astype(np.float32)
+        glow = np.clip(cv2.GaussianBlur(solid, (0, 0), 14) - solid, 0, 1)[..., None]
+        canvas = canvas + glow * np.array([int(look["rim"][k:k + 2], 16) for k in (4, 2, 0)], np.float32) / 255
+    if rain and look["since"] > 0 and t - look["since"] < .1:  # one flash as the code arrives
+        green = look.get("rain_color", RAIN_GREEN)
+        flash = np.array([int(green[k:k + 2], 16) for k in (4, 2, 0)], np.float32) / 255
+        canvas = canvas + flash * .5 * (1 - (t - look["since"]) / .1)
+    circling = beat is not None and beat["orbit"] is not None and t < beat["until"] - 1e-3
+    if circling:
+        orbit(canvas, beat["orbit"], t, beat["until"], hx, top, G["head"], behind=True)
     if beat and beat["big"]:
         s, when = beat["big"]
         half = s["w"] / 2
@@ -429,6 +538,8 @@ def compose(i):
             for k, (letter, dx) in enumerate(s["letters"]):
                 rise(canvas, letter, x + dx, bottom - s["cap"] / 2, t - when - k * .045)
     canvas = canvas * (1 - a[..., None]) + person * a[..., None]
+    if circling:
+        orbit(canvas, beat["orbit"], t, beat["until"], hx, top, G["head"], behind=False)
 
     push = job["push"]
     if push > 0:
@@ -445,7 +556,7 @@ def compose(i):
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
 
     if beat:
-        if beat["top"]:
+        if beat["top"] and not circling:
             stamps = beat["top"]
             big_height = beat["big"][0]["cap"] if beat["big"] else 0
             y = SAFE_TOP + 40 if not big_height else \
@@ -486,11 +597,17 @@ def main(job_file):
                      "use a blurred or new background (the person is moved down), or film with more air above.")
 
     beats = []
+    head = float(np.median(track[:, 2] - track[:, 1]))  # top of the head to the chin
     for b in layout["beats"]:
         beat = {"start": b["start"], "end": b["end"], "top": [], "big": None, "bottom": [],
-                "box": None, "head_room": head_room if b["top"] else 0}
+                "box": None, "head_room": head_room if b["top"] else 0, "orbit": None, "until": 0.0}
         bottom = b["bottom"]
-        look = scene_at(job, b["start"])
+        if b.get("orbit") and b["top"]:  # the small line circles the head until the big word is said
+            first = scene_at(job, b["start"])
+            beat["orbit"] = orbit_stamps(b["top"], fonts["italic"], int(min(max(head * .38, 110), 175)),
+                                         first.get("color", "FFFFFF"), first.get("accent", "F4C44E"))
+            beat["until"] = b["big"][1] if b["big"] else b["end"]
+        look = scene_at(job, b["big"][1] if b["big"] else b["start"])  # the colours of when the big word lands
         color, accent = look.get("color", "FFFFFF"), look.get("accent", "F4C44E")
         light_text = sum(int(color[i:i + 2], 16) for i in (0, 2, 4)) > 380
         halo = bool(look.get("halo", light_text))  # a dark edge helps pale letters; around dark ones it is a smudge
@@ -512,7 +629,7 @@ def main(job_file):
                                for s, dx, when in beat["bottom"]]
         beats.append(beat)
 
-    job["state"] = {"track": track, "take": take, "drop": drop, "beats": beats,
+    job["state"] = {"track": track, "take": take, "drop": drop, "beats": beats, "head": head,
                     "props": prop_masks(job, layout, mattes)}
     print(f"takes found: {int(take[-1]) + 1} · person moved down {drop} px · big letters {f'up to {int(min(room, BIG_CAP))} px' if room >= MIN_ROOM else 'under the chin'}")
     for note in notes:

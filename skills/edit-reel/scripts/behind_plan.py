@@ -86,7 +86,7 @@ def _items(words):
     return [[re.sub(r"[.,;:]+$", "", w["w"]), round(w["start"], 2)] for w in words]
 
 
-def plan(words, big, hook=True):
+def plan(words, big, hook=True, orbit=False):
     words = join_phrases(words, big)
     big_at = {id(words[i]) for i in pick(words, big)}
     beats = []
@@ -124,6 +124,14 @@ def plan(words, big, hook=True):
     for a, b in zip(out, out[1:]):
         a["end"] = min(a["end"], b["start"]) if b["start"] - a["end"] < 0.6 else a["end"]
     out[-1]["end"] = 9999.0  # the last beat stays until the video ends
+    if orbit:                # those words circle the head one by one, so they keep the second each is said
+        ring = next((b for b in out if b["big"] and b["top"]), None)
+        if ring is None:
+            raise ValueError("--orbit needs a few words said before a big word, in the same sentence")
+        ring["orbit"] = True
+        if ring is out[0] and hook:
+            ring["start"] = ring["top"][0][1] = 0.0
+            hook = False
     if hook and out:         # the first frame already says what the reel is about
         first = out[0]
         first["start"] = 0.0
@@ -133,8 +141,8 @@ def plan(words, big, hook=True):
             "beats": out, "props": []}
 
 
-def write(words_json, big, out, hook=True):
+def write(words_json, big, out, hook=True, orbit=False):
     words = json.loads(Path(words_json).read_text(encoding="utf-8"))
-    layout = plan(words, big, hook)
+    layout = plan(words, big, hook, orbit)
     Path(out).write_text(json.dumps(layout, ensure_ascii=False, indent=1), encoding="utf-8")
     return layout
