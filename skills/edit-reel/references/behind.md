@@ -86,7 +86,7 @@ warm cream `#E9E5DC` (with dark text `1B1F27` and a caption box).
 city window) with two or three plain colours looks much richer than colours alone, and photos beat desks full of
 screens. Ask for their own pictures, or ask permission to download free-licence ones and note where each came from.
 
-## Two effects to offer (one of each at most per reel)
+## Effects to offer (pick one or two per reel, each once)
 
 **Words that circle the head** ("las letras girando en mi cabeza", "words around my head"): the opening words travel on
 a ring, in front over the forehead and faded behind, the one being said highlighted; then the big word lands.
@@ -105,6 +105,30 @@ person.** Start it on the second the word that calls for it is said, and start a
 
 `rain_color` changes the colour (`"3DFF7A"`); `rim` changes or removes (`false`) the glow, and works on any new
 background. Use the rain only when what they say asks for it.
+
+**Their pictures turning round them** ("pantallas girando", "my posts spinning around me"): small cards circle in 3D,
+the far ones behind the person and the near ones in front, and at the end they are pulled into the chest with a flash.
+Top level of the layout, with 4 to 8 upright pictures (paths next to the layout), 1.5 to 3 s:
+
+```json
+"screens": {"start": 2.5, "end": 4.4, "pictures": ["cover1.jpg", "cover2.jpg", "cover3.jpg", "cover4.jpg"]}
+```
+
+**Tunnel** ("túnel a toda velocidad", "warp speed", "load it into me"): a scene with `"background": "warp"`: light and
+their pictures rush into the space behind them, faster until the next scene starts. `pictures` is optional.
+
+**Breaking glass** ("rompe el fondo", "shatter the background"): `"enter": "shatter"` on a scene breaks whatever was
+there before into pieces that fly out and show this one. It suits the last turn of the story.
+
+```json
+"scenes": [{"start": 0, "background": "office.jpg", "background_blur": 6},
+           {"start": 6.7, "background": "warp", "pictures": ["cover1.jpg", "cover2.jpg"]},
+           {"start": 8.2, "background": "studio.jpg", "background_blur": 6, "enter": "shatter"}]
+```
+
+**Pictures must be real and theirs** (covers of their reels, their photos, frames of their work). Ask for them; never
+fill the cards with drawn mock-ups or other people's content. Add a sound on each turn and look at the frames: the
+cards must not cover the face.
 
 ## Editing the layout
 

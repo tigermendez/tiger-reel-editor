@@ -270,14 +270,15 @@ WARP_CX, WARP_CY = W // 2, 800
 def warp(t, since, length, files):
     """A tunnel at full speed: light and the person's own pictures rush into the space behind them, faster and faster.
     It depends only on the time, so frames can be drawn in any order."""
-    if "warp" not in G:
+    key = ("warp", tuple(files or ()))
+    if key not in G:
         rng = np.random.default_rng(11)
         yy, xx = np.mgrid[:H, :W].astype(np.float32)
         far = np.sqrt(((xx - WARP_CX) / 760) ** 2 + ((yy - WARP_CY) / 1100) ** 2)
         base = np.clip(1 - far, 0, 1)[..., None] * np.array([.30, .13, .07], np.float32) + np.array([.035, .016, .012], np.float32)
-        G["warp"] = {"base": base, "far": far, "angle": rng.uniform(0, 2 * np.pi, 230), "offset": rng.uniform(0, 1, 230),
+        G[key] = {"base": base, "far": far, "angle": rng.uniform(0, 2 * np.pi, 230), "offset": rng.uniform(0, 1, 230),
                      "hue": rng.integers(0, 4, 230), "cards": screen_pictures(files) if files else []}
-    r = G["warp"]
+    r = G[key]
     u = max(t - since, 0) / max(length, .1)
     travel = .75 * u + 1.35 * u * u  # accelerates
     canvas = r["base"].copy()
@@ -621,13 +622,13 @@ def scene_at(job, t):
                 rain = scene
                 continue
             rain = None
-            look = {**{k: v for k, v in look.items() if k not in ("background", "caption_box")}, **scene,
+            look = {**{k: v for k, v in look.items() if k not in ("background", "caption_box", "enter")}, **scene,
                     "since": scene["start"]}
     if rain:  # its own colours, without handing them on to the scenes after it
         green = rain.get("rain_color", RAIN_GREEN) if rain["background"] == RAIN else "FFD36B"
         tone = "E6FFEC" if rain["background"] == RAIN else "FFFFFF"
         rim = green if rain["background"] == RAIN else "5FC8FF"
-        look = {**{k: v for k, v in look.items() if k != "caption_box"}, "color": tone, "accent": green,
+        look = {**{k: v for k, v in look.items() if k not in ("caption_box", "enter")}, "color": tone, "accent": green,
                 "caption_color": tone, "light": "none", "rim": rim, **rain, "since": rain["start"]}
     return look
 
@@ -707,7 +708,7 @@ def compose(i):
         m = np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H * .4 * (1 - z)]])
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     broke = t - look["since"]
-    if replaced and look.get("enter") == "shatter" and 0 <= broke < .75:
+    if replaced and look.get("enter") == "shatter" and look["since"] > 0 and 0 <= broke < .75:
         old = background(i, img, matte, at=look["since"] - 1 / FPS)  # the last moment before the break
         canvas = shatter(canvas, old, broke / .75)
         if broke < .12:

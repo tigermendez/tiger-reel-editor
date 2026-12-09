@@ -108,6 +108,8 @@ def render(a):
         if "start" not in scene:
             sys.exit("error: every scene needs a 'start' second")
         own = scene.get("background")
+        if scene.get("enter") not in (None, "shatter"):
+            sys.exit(f"error: scene enter {scene['enter']}: the only entrance is shatter")
         for key in ("rain_color", "rim"):
             value = scene.get(key)
             if value and (len(str(value)) != 6 or any(c not in "0123456789abcdefABCDEF" for c in str(value))):
@@ -134,7 +136,9 @@ def render(a):
     layout.get("scenes", []).sort(key=lambda s: s["start"])
     screens = layout.get("screens")
     if screens:
-        if not all(isinstance(screens.get(k), (int, float)) for k in ("start", "end")) or not screens.get("pictures"):
+        timed = all(isinstance(screens.get(k), (int, float)) for k in ("start", "end"))
+        if not timed or screens["end"] <= screens["start"] or not isinstance(screens.get("pictures"), list) \
+                or not screens["pictures"]:
             sys.exit("error: screens needs 'start', 'end' and 'pictures' (a list of your own image files)")
         found = []
         for name in screens["pictures"]:

@@ -27,6 +27,9 @@ second a key word starts. One effect per idea; a reel with an effect every secon
 | "el estilo detrás de mí" / "behind me style" · "cámbiame el fondo y pon palabras grandes" | You cut out on a new background, words as you say them, the key word behind your head | `reel.py behind plan` + `render` (`references/behind.md`) |
 | "las letras girando en mi cabeza" / "words circling my head" | The opening words travel round the head as they are said | `reel.py behind plan … --orbit` (`references/behind.md`) |
 | "como en Matrix" / "code rain behind me" | Falling green code behind you, a glow round you, your own colour | scene `"background": "code-rain"` (`references/behind.md`) |
+| "pantallas girando" / "my posts spinning around me" | Your own pictures circle you in 3D, behind and in front | `"screens"` in the layout (`references/behind.md`) |
+| "túnel a toda velocidad" / "warp speed" | Light and your pictures rush in behind you | scene `"background": "warp"` (`references/behind.md`) |
+| "rompe el fondo" / "shatter the background" | The backdrop breaks like glass into the next one | scene `"enter": "shatter"` (`references/behind.md`) |
 | "texto detrás de mi cabeza" / "text behind my head" | One big word between the background and the person | `reel.py behind` with `--background keep`; custom graphics: `reel.py cutout` + layers (`references/graphics.md`) |
 | "subtítulos palabra por palabra" / "word-by-word captions" | 1–2 words at a time, the spoken one in another colour | `reel.py captions … --words 2 --accent FFD400` |
 | "fondo borroso" / "blurred background" (wide video) | The same video blurred behind, filling 9:16 | `ff fit <video> --aspect 9:16 --fit blur` |

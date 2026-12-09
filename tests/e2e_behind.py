@@ -158,6 +158,48 @@ def main():
         layout["scenes"] = [{"start": 0, "background": "code-rain", "rain_color": "green"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("3DFF7A" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong rain colour is explained")
+        # the person's own pictures turning round them, the tunnel, and the backdrop that breaks like glass
+        sh("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:size=540x960", "-frames:v", "1", d / "mía.png")
+        layout["beats"][0].pop("orbit")
+        layout["scenes"] = [{"start": 0, "background": "#202020", "light": "none"}]
+        layout["screens"] = {"start": 0.1, "end": 1.9, "pictures": ["mía.png"] * 6}
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "cards.mp4")
+
+        def reddest(n):
+            """How many pixels of frame n are the red of the test picture."""
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(d / "cards.mp4"), "-vf",
+                                  f"select=eq(n\\,{n}),scale=270:480,format=rgb24", "-frames:v", "1", "-f", "rawvideo",
+                                  "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+            return sum(1 for k in range(0, len(raw), 3) if raw[k] > 170 and raw[k + 1] < 70 and raw[k + 2] < 70)
+
+        check(reddest(30) > reddest(0) + 800, "your pictures turn round you")
+        check(reddest(59) < reddest(30) / 4, "and are gone when their time ends")
+        layout["screens"] = {"start": 1.0, "end": 0.5, "pictures": ["mía.png"]}
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        check("screens needs" in sh(*render, "-o", d / "x.mp4", fails=True), "screens with wrong times are explained")
+        layout["screens"] = {"start": 0, "end": 1, "pictures": ["nope.png"]}
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        check("nope.png" in sh(*render, "-o", d / "x.mp4", fails=True), "a missing screen picture is explained")
+        del layout["screens"]
+        layout["scenes"] = [{"start": 0, "background": "warp", "pictures": ["mía.png"]},
+                            {"start": 1.0, "background": "#808080", "enter": "shatter", "light": "none"},
+                            {"start": 1.9, "background": "#808080", "light": "none"}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "warp.mp4")
+        check(moved(d / "warp.mp4", 6, 24) > 2, "the tunnel moves")
+        settled = pixel(d / "warp.mp4", 55, 0, 1000)  # the plain grey, as the video's colour space stores it
+
+        def off(n):
+            """How far a patch of backdrop in frame n is from the plain colour that follows the break."""
+            return max(abs(x - y) for x, y in zip(pixel(d / "warp.mp4", n, 0, 1000), settled))
+
+        check(max(abs(x - 128) for x in settled) < 16, "the new backdrop shows after the break")
+        check(max(off(n) for n in (32, 34, 36)) > 25, "the old backdrop breaks over the new one")
+        check(off(58) < 4, "the next scene does not break again")
+        layout["scenes"] = [{"start": 0, "background": "#808080", "enter": "explode"}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        check("shatter" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong entrance is explained")
         layout["scenes"] = [{"start": 0, "background": "#zzz"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("#1F4A45" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong scene colour is explained")
