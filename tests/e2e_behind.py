@@ -200,6 +200,15 @@ def main():
         layout["scenes"] = [{"start": 0, "background": "#808080", "enter": "explode"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("shatter" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong entrance is explained")
+        sh("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:d=0.1", "-frames:v", "1", d / "room.png")
+        layout["scenes"] = [{"start": 0, "background": "room.png"}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "plain.mp4")
+        layout["scenes"] = [{"start": 0, "background": "room.png", "camera": True}]
+        (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+        sh(*render, "-o", d / "lens.mp4")
+        a, b = pixel(d / "plain.mp4", 20, 0, 1000), pixel(d / "lens.mp4", 20, 0, 1000)
+        check(max(abs(x - y) for x, y in zip(a, b)) > 8, "camera: true changes how the room looks")
         layout["scenes"] = [{"start": 0, "background": "#zzz"}]
         (d / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
         check("#1F4A45" in sh(*render, "-o", d / "x.mp4", fails=True), "a wrong scene colour is explained")

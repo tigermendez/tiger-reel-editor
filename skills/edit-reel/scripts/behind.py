@@ -640,6 +640,55 @@ def init(job):
     G["still"] = {}
 
 
+def camera_on(look, job):
+    """"camera": true with a photo behind: treat the scene as one shot taken by one lens."""
+    own = look.get("background")
+    path = own or (job["background_frames"][0] if job["background"] == "file" else "")
+    return bool(look.get("camera")) and bool(path) and path not in (RAIN, WARP) and not path.startswith("#")
+
+
+def lens_backdrop(path, zoom, focus=(.60, .50)):
+    """The room as a lens would see it behind someone close: nearer (less floor) and out of focus in discs, in
+    linear light, so lamps open into soft circles instead of grey smudges."""
+    pic = read(path).astype(np.float32) / 255
+    k = max(W / pic.shape[1], H / pic.shape[0]) * zoom
+    big = cv2.resize(pic, (max(round(pic.shape[1] * k), W), max(round(pic.shape[0] * k), H)), interpolation=cv2.INTER_LANCZOS4)
+    x = int(np.clip(big.shape[1] * focus[0] - W * focus[0], 0, big.shape[1] - W))
+    y = int(np.clip(big.shape[0] * focus[1] - H * focus[1], 0, big.shape[0] - H))
+    lin = np.clip(big[y:y + H, x:x + W], 0, 1) ** 2.2
+    lin = lin * (1 + 2.0 * np.clip(lin.mean(2, keepdims=True) - .40, 0, 1))
+
+    def disc(r):
+        d = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
+        cv2.circle(d, (r, r), r, 1.0, -1, cv2.LINE_AA)
+        return d / d.sum()
+
+    near, far = cv2.filter2D(lin, -1, disc(11)), cv2.filter2D(lin, -1, disc(19))
+    t = np.clip((np.linspace(0, 1, H, dtype=np.float32) - .55) / .35, 0, 1)[:, None, None]  # nearer below
+    out = np.clip(far * (1 - t) + near * t, 0, 1) ** (1 / 2.2)
+    return np.clip(((out - .5) * .94 + .5) * .90, 0, 1).astype(np.float32)
+
+
+def room_light(person, side):
+    """The room's light on the person: warm on the lamp's side, a little cooler and lower on the other."""
+    x = np.linspace(-1, 1, W, dtype=np.float32)[None, :, None] * (-1 if side == "left" else 1)
+    warm, cool = np.clip(x * 1.6, 0, 1), np.clip(-x * 1.6, 0, 1)
+    lit = person * (1 - .13 * cool)
+    lit = lit * (1 + warm * np.array([-.03, .05, .12], np.float32))
+    lit = lit * (1 + cool * np.array([.04, 0, -.03], np.float32))
+    return np.clip((lit - .5) * 1.04 + .49, 0, 1).astype(np.float32)
+
+
+def one_camera(canvas, i):
+    """The same vignette and grain over the person and the room."""
+    if "vignette" not in G:
+        yy, xx = np.mgrid[:H, :W].astype(np.float32)
+        d = ((xx - W / 2) / (W * .78)) ** 2 + ((yy - H * .52) / (H * .68)) ** 2
+        G["vignette"] = (1 - .30 * np.clip(d - .25, 0, 1))[..., None]
+    noise = np.random.default_rng(1000 + i).standard_normal((H, W)).astype(np.float32)
+    return canvas * G["vignette"] + cv2.GaussianBlur(noise, (0, 0), .7)[..., None] * .022
+
+
 def background(i, img, alpha, at=None):
     t = i / FPS if at is None else at
     look = scene_at(G["job"], t)
@@ -664,6 +713,14 @@ def background(i, img, alpha, at=None):
     path = own or pics[i % len(pics)]
     soft = 0 if path.startswith("#") else float(look.get("background_blur", 0))
     dim = 1.0 if path.startswith("#") else float(look.get("background_dim", 1.0))
+    if camera_on(look, G["job"]):
+        near = float(look.get("camera_zoom", 1.45))
+        key = (path, "camera", near, dim)
+        if key not in G["still"]:
+            if len(G["still"]) > 40:
+                G["still"].clear()
+            G["still"][key] = lens_backdrop(path, near) * dim
+        return G["still"][key].copy()
     key = (path, soft, dim)
     if key not in G["still"]:
         if len(G["still"]) > 40:
@@ -695,9 +752,15 @@ def compose(i):
     for first, last, mask in G["props"]:
         if first <= i < last:
             a = np.clip(a + mask * (1 - np.clip(a * 3, 0, 1)), 0, 1)
-    if replaced and look.get("light", job["light"]) == "match":
+    lens = replaced and camera_on(look, job)
+    if replaced and not lens and look.get("light", job["light"]) == "match":
         person = match_light(person, a, bg)
     person, a = shifted(person, drop), shifted(a, drop)
+    if lens:  # eat 2 px of edge (the pale line of the wall it was filmed on) and light the person like the room
+        a = cv2.GaussianBlur(cv2.erode(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))), (0, 0), 1.1)
+        person = room_light(person, look.get("key_side", "right"))
+        inner = np.clip((a - cv2.GaussianBlur(a, (0, 0), 6)) * 1.6, 0, 1)[..., None]
+        person = 1 - (1 - person) * (1 - cv2.GaussianBlur(bg, (0, 0), 14) * inner * .35)
 
     canvas = bg
     zoom = float(look.get("background_zoom", 0))
@@ -758,6 +821,9 @@ def compose(i):
         m = np.float32([[z, 0, CENTRE * (1 - z)], [0, z, (top + 250) * (1 - z)]])
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
         chin = m[1, 1] * chin + m[1, 2]
+
+    if lens:
+        canvas = one_camera(canvas, i)  # before the words, so they stay clean
 
     punch = float(layout.get("scene_punch", 0))
     if look["since"] > 0 and punch > 0 and t - look["since"] < .25:  # a small kick on each change of backdrop

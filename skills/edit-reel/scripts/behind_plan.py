@@ -137,7 +137,7 @@ def plan(words, big, hook=True, orbit=False):
         first["start"] = 0.0
         for item in first["top"] + ([first["big"]] if first["big"] else []):
             item[1] = 0.0
-    return {"color": "F7ECD0", "accent": "F4C44E", "big_font": "Bebas Neue", "font": "Instrument Serif",
+    return {"color": "FFFFFF", "accent": "F4C44E", "big_font": "Bebas Neue", "font": "Instrument Serif",
             "beats": out, "props": []}
 
 

@@ -12,6 +12,13 @@ is behind you show around your arms. Can you film it like that?" If it was filme
 plainly that it will not look clean and recommend filming it again; edit that take only if they still want to, and say
 where it shows flaws (look between the arms and the body, frame by frame).
 
+## Their look, not a house style
+
+Before their first video, ask for **their** brand: text colour, one accent colour and the kind of letters (offer two or
+three pairs, shown on a preview of their own frame; their logo colours or website are a good start). Save the answer in
+`style.md` and use it in every layout (`color`, `accent`, `big_font`, `font`). The values `behind plan` writes are only
+a neutral starting point: never keep them without showing them, so two creators do not end up with the same videos.
+
 ## Steps
 
 0. **Frame chest-up before anything.** A 4K take can be cropped closer with no loss: get the face position
@@ -59,6 +66,15 @@ On a pale background give captions that cross the body a box: `"caption_box": "1
 cannot know. Move them with `caption_y` (up to about 1490) and preview again.
 
 Use only photos they may use (their own, or a free-licence site) and keep the source next to the file.
+
+## Make a photo look like a real room
+
+`"camera": true` in the layout (or in one scene) treats a photo backdrop as one shot taken by one lens, so it does not
+read as a video-call background: the room is brought nearer and blurred like a lens (not a flat filter), the person
+gets the room's warm side light (`"key_side": "left"` if the lamp is on the left), the pale edge of the old wall is
+eaten and the same vignette and grain cover both. Leave `background_blur` out; `camera_zoom` (1.45) sets how near the
+room comes. Use wide photos of a room with some depth, taken from standing height. Offer it whenever the background is
+a photo, and check hands and caps frame by frame.
 
 ## The room stays still (unless they ask for movement)
 
@@ -133,7 +149,7 @@ cards must not cover the face.
 ## Editing the layout
 
 ```json
-{"color": "F7ECD0", "accent": "F4C44E", "big_font": "Bebas Neue", "font": "Instrument Serif",
+{"color": "FFFFFF", "accent": "F4C44E", "big_font": "Bebas Neue", "font": "Instrument Serif",
  "beats": [{"start": 0.0, "end": 2.4, "top": [["I", 0.0], ["checked", 0.0]], "big": ["1,200", 0.0],
             "bottom": [["*pages*", 1.56]]}],
  "props": []}
