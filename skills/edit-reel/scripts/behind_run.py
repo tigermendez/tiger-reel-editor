@@ -114,6 +114,15 @@ def render(a):
                 sys.exit(f"error: scene {key} {value} should look like 3DFF7A")
         if own == "code-rain":
             continue
+        if own == "warp":
+            names = []
+            for name in scene.get("pictures", []):
+                file = next((p for p in (layout_file.parent / name, Path(name)) if p.is_file()), None)
+                if not file or file.suffix.lower() not in PICTURES:
+                    sys.exit(f"error: warp picture {name} is not an image that exists")
+                names.append(str(file.resolve()))
+            scene["pictures"] = names
+            continue
         if own and own.startswith("#"):
             if len(own) != 7 or any(c not in "0123456789abcdefABCDEF" for c in own[1:]):
                 sys.exit(f"error: scene colour {own} should look like #1F4A45")
@@ -123,6 +132,17 @@ def render(a):
                 sys.exit(f"error: scene background {own}: use #RRGGBB, code-rain or a picture that exists")
             scene["background"] = str(found.resolve())
     layout.get("scenes", []).sort(key=lambda s: s["start"])
+    screens = layout.get("screens")
+    if screens:
+        if not all(isinstance(screens.get(k), (int, float)) for k in ("start", "end")) or not screens.get("pictures"):
+            sys.exit("error: screens needs 'start', 'end' and 'pictures' (a list of your own image files)")
+        found = []
+        for name in screens["pictures"]:
+            file = next((p for p in (layout_file.parent / name, Path(name)) if p.is_file()), None)
+            if not file or file.suffix.lower() not in PICTURES:
+                sys.exit(f"error: screens picture {name} is not an image that exists")
+            found.append(str(file.resolve()))
+        screens["pictures"] = found
     seconds = duration(video)
     if seconds > MAX_SECONDS:
         sys.exit(f"error: {seconds:.0f} s is too long for this style (up to {MAX_SECONDS} s). Use it on the part that "

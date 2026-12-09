@@ -193,6 +193,191 @@ def orbit(canvas, ring, t, until, cx, top, head, behind):
 
 
 # ---------- code rain ----------
+SCREEN_W, SCREEN_H = 270, 480
+
+
+def screen_pictures(files):
+    """The person's own pictures as small upright cards: rounded corners and a thin light edge."""
+    edge = Image.new("L", (SCREEN_W, SCREEN_H), 0)
+    ImageDraw.Draw(edge).rounded_rectangle([0, 0, SCREEN_W - 1, SCREEN_H - 1], 26, fill=255)
+    alpha = np.array(edge, np.float32) / 255
+    out = []
+    for file in files[:8]:
+        img = read(file)
+        if img is None:
+            sys.exit(f"error: cannot read the picture {file}")
+        scale = max(SCREEN_W / img.shape[1], SCREEN_H / img.shape[0])
+        img = cv2.resize(img, (round(img.shape[1] * scale), round(img.shape[0] * scale)), interpolation=cv2.INTER_AREA)
+        x, y = (img.shape[1] - SCREEN_W) // 2, (img.shape[0] - SCREEN_H) // 2
+        card = Image.fromarray(img[y:y + SCREEN_H, x:x + SCREEN_W])
+        ImageDraw.Draw(card).rounded_rectangle([1, 1, SCREEN_W - 2, SCREEN_H - 2], 25, outline=(255, 255, 255), width=4)
+        out.append((np.array(card, np.float32) / 255 * alpha[..., None], alpha, np.array([.82, .92, 1.0], np.float32)))
+    return out
+
+
+def floating_screens(canvas, win, t, cx, cy, behind):
+    """The cards turn round the person in 3D: the far ones pass behind, the near ones in front, and at the end
+    they are pulled into the chest. Works from the time only, so frames can be drawn in any order."""
+    if "screens" not in G:
+        G["screens"] = screen_pictures(win["pictures"])
+    pictures, count = G["screens"], len(G["screens"])
+    since, left = t - win["start"], win["end"] - t
+    arrive, pull = ease(since / .45), 1 - ease(left / .38)
+    radius = 485 * (1 + 1.3 * (1 - arrive)) * (1 - pull)
+    focal = 2000.0
+    order = []
+    for k in range(count):
+        angle = 2 * np.pi * k / count + since * 2.3 + 1.6 * (1 - arrive) + 5 * pull ** 2
+        z = np.cos(angle)
+        if (z < 0) == behind:
+            order.append((z, k, angle))
+    for z, k, angle in sorted(order):
+        colour_img, alpha_img, accent = pictures[k]
+        size = .72 * (1 - .9 * pull)
+        if size < .06 or arrive <= 0:
+            continue
+        u = np.array([-.5, .5, .5, -.5]) * SCREEN_W * size
+        v = np.array([-.5, -.5, .5, .5]) * SCREEN_H * size
+        x = radius * np.sin(angle) + u * (.5 + .5 * abs(np.cos(angle)))
+        depth = radius * np.cos(angle) - u * np.sin(angle) * .75
+        scale = focal / (focal - depth)
+        px = cx + x * scale
+        py = cy + v * scale + depth * .5
+        quad = np.float32(np.stack([px, py], 1))
+        x0, y0 = np.floor(quad.min(0)).astype(int) - 40
+        x1, y1 = np.ceil(quad.max(0)).astype(int) + 40
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+        if x1 - x0 < 8 or y1 - y0 < 8:
+            continue
+        m = cv2.getPerspectiveTransform(np.float32([[0, 0], [SCREEN_W, 0], [SCREEN_W, SCREEN_H], [0, SCREEN_H]]),
+                                        quad - np.float32([x0, y0]))
+        pic = cv2.warpPerspective(colour_img, m, (x1 - x0, y1 - y0), flags=cv2.INTER_AREA)
+        al = cv2.warpPerspective(alpha_img, m, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
+        if behind:  # far ones a little soft and dim, which is what gives the depth
+            pic, al = cv2.GaussianBlur(pic, (0, 0), 1.6) * .82, cv2.GaussianBlur(al, (0, 0), 1.6)
+        opacity = min(since / .2, 1.0)
+        roi = canvas[y0:y1, x0:x1]
+        glow = np.clip(cv2.GaussianBlur(al, (0, 0), 14) - al, 0, 1)[..., None]
+        roi += glow * accent * (.4 * opacity)
+        roi *= 1 - al[..., None] * opacity
+        roi += pic * opacity
+
+
+WARP = "warp"
+WARP_CX, WARP_CY = W // 2, 800
+
+
+def warp(t, since, length, files):
+    """A tunnel at full speed: light and the person's own pictures rush into the space behind them, faster and faster.
+    It depends only on the time, so frames can be drawn in any order."""
+    if "warp" not in G:
+        rng = np.random.default_rng(11)
+        yy, xx = np.mgrid[:H, :W].astype(np.float32)
+        far = np.sqrt(((xx - WARP_CX) / 760) ** 2 + ((yy - WARP_CY) / 1100) ** 2)
+        base = np.clip(1 - far, 0, 1)[..., None] * np.array([.30, .13, .07], np.float32) + np.array([.035, .016, .012], np.float32)
+        G["warp"] = {"base": base, "far": far, "angle": rng.uniform(0, 2 * np.pi, 230), "offset": rng.uniform(0, 1, 230),
+                     "hue": rng.integers(0, 4, 230), "cards": screen_pictures(files) if files else []}
+    r = G["warp"]
+    u = max(t - since, 0) / max(length, .1)
+    travel = .75 * u + 1.35 * u * u  # accelerates
+    canvas = r["base"].copy()
+    light = np.zeros((H, W, 3), np.float32)
+    colours = ((1.0, .86, .35), (.42, .83, 1.0), (1.0, .98, .94), (1.0, .5, .75))  # BGR
+    stretch = .03 + .16 * u
+    for angle, offset, hue in zip(r["angle"], r["offset"], r["hue"]):
+        p = (offset + travel * 1.25) % 1
+        r0, r1 = (1 - p) ** 1.7 * 1500 + 30, (1 - max(p - stretch, 0)) ** 1.7 * 1500 + 30
+        ray = np.array([np.cos(angle), np.sin(angle) * 1.25])
+        a = (np.array([WARP_CX, WARP_CY]) + ray * r0).astype(int)
+        b = (np.array([WARP_CX, WARP_CY]) + ray * r1).astype(int)
+        shade = min(p / .15, 1.0) * (1 - .6 * p)
+        cv2.line(light, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), tuple(float(c * shade) for c in colours[hue]),
+                 2 + int(3 * (1 - p)), cv2.LINE_AA)
+    canvas += light + cv2.GaussianBlur(light, (0, 0), 11) * 1.6
+    cards = r["cards"]
+    if cards:
+        count = 18
+        spread = np.random.default_rng(23).permutation(count)  # directions that do not follow the order of arrival
+        flying = sorted(((k / count + travel) % 1, k) for k in range(count))
+        for p, k in flying:
+            for ghost, faint in ((.035 * u, .28), (0, 1.0)):  # one trailing copy reads as speed
+                q = max(p - ghost, 0)
+                radius = (1 - q) ** 1.5 * 1050 + 40
+                angle = 2 * np.pi * spread[k] / count + q * .9
+                size = (1 - q) ** 1.25 * 1.0 + .12
+                pic, alpha, _ = cards[k % len(cards)]
+                m = cv2.getRotationMatrix2D((SCREEN_W / 2, SCREEN_H / 2), -np.degrees(np.cos(angle)) * .22, size)
+                cx = WARP_CX + radius * np.cos(angle)
+                cy = WARP_CY + radius * np.sin(angle) * 1.2
+                half = int(max(SCREEN_W, SCREEN_H) * size * .75) + 4
+                x0, y0, x1, y1 = max(int(cx) - half, 0), max(int(cy) - half, 0), min(int(cx) + half, W), min(int(cy) + half, H)
+                if x1 - x0 < 4 or y1 - y0 < 4:
+                    continue
+                m[0, 2] += cx - SCREEN_W / 2 - x0
+                m[1, 2] += cy - SCREEN_H / 2 - y0
+                piece = cv2.warpAffine(pic, m, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
+                al = cv2.warpAffine(alpha, m, (x1 - x0, y1 - y0))[..., None]
+                shown = faint * min(q / .08, 1.0) * min((1 - q) / .1, 1.0)
+                roi = canvas[y0:y1, x0:x1]
+                roi *= 1 - al * shown
+                roi += piece * shown * (1 - .45 * q)
+    core = np.exp(-(r["far"] / (.10 + .30 * u * u)) ** 2)[..., None]  # the light behind the head grows as it loads
+    canvas += core * np.array([1.0, .85, .6], np.float32) * (.25 + .9 * u ** 3)
+    return canvas
+
+
+def shard_setup():
+    """Triangles that cover the frame: a jittered grid, always the same."""
+    rng = np.random.default_rng(5)
+    cols, rows = 6, 10
+    pts = np.array([[[W * c / cols, H * r / rows] for c in range(cols + 1)] for r in range(rows + 1)], np.float32)
+    pts[1:-1, 1:-1] += rng.uniform(-58, 58, (rows - 1, cols - 1, 2)).astype(np.float32)
+    tris = []
+    for r in range(rows):
+        for c in range(cols):
+            a, b, d, e = pts[r, c], pts[r, c + 1], pts[r + 1, c], pts[r + 1, c + 1]
+            for tri in ((a, b, e), (a, e, d)) if (r + c) % 2 else ((a, b, d), (b, e, d)):
+                tris.append((np.float32(tri), rng.uniform(.7, 1.5), rng.uniform(-3.2, 3.2), rng.uniform(.75, 1.35)))
+    return tris
+
+
+def shatter(canvas, old, q):
+    """The old backdrop breaks like glass and the pieces fly out, showing the new one behind."""
+    if "shards" not in G:
+        G["shards"] = shard_setup()
+    centre = np.float32([WARP_CX, WARP_CY])
+    go = q ** 1.35
+    for tri, speed, spin, grow in G["shards"]:
+        middle = tri.mean(0)
+        away = middle - centre
+        dist = float(np.linalg.norm(away)) + 1
+        start = min(dist / 3200, .22)  # the crack travels outwards from behind the head
+        local = max(q - start, 0) / (1 - start)
+        move = away / dist * (900 + dist * .5) * speed * local ** 1.4 + np.float32([0, 380 * local * local])
+        angle = spin * local
+        size = 1 + (grow - 1) * local
+        rot = np.float32([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]) * size
+        new = np.float32((tri - middle) @ rot.T + middle + move)
+        x0, y0 = np.maximum(np.floor(new.min(0)).astype(int) - 4, 0)
+        x1, y1 = np.minimum(np.ceil(new.max(0)).astype(int) + 4, [W, H])
+        if x1 - x0 < 3 or y1 - y0 < 3:
+            continue
+        m = cv2.getAffineTransform(tri, np.float32(new - [x0, y0]))
+        piece = cv2.warpAffine(old, m, (int(x1 - x0), int(y1 - y0)), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        mask = np.zeros((int(y1 - y0), int(x1 - x0)), np.float32)
+        shape = np.int32(np.round(new - [x0, y0]))
+        cv2.fillConvexPoly(mask, shape, 1.0, cv2.LINE_AA)
+        shown = 1 - max(go - .55, 0) / .45
+        al = (mask * shown)[..., None]
+        roi = canvas[y0:y1, x0:x1]
+        roi *= 1 - al
+        roi += piece * al
+        edge = np.zeros_like(mask)
+        cv2.polylines(edge, [shape], True, 1.0, 2, cv2.LINE_AA)
+        roi += (edge * shown * (.85 - .45 * local))[..., None]
+    return canvas
+
+
 def rain_setup():
     """Glyphs drawn with OpenCV's own font (the same on every computer, half of them mirrored) and each column's fall."""
     atlas = []
@@ -432,16 +617,18 @@ def scene_at(job, t):
     rain = None
     for scene in job["layout"].get("scenes", []):
         if t >= scene["start"] - 1e-3:
-            if scene.get("background") == RAIN:
+            if scene.get("background") in (RAIN, WARP):
                 rain = scene
                 continue
             rain = None
             look = {**{k: v for k, v in look.items() if k not in ("background", "caption_box")}, **scene,
                     "since": scene["start"]}
     if rain:  # its own colours, without handing them on to the scenes after it
-        green = rain.get("rain_color", RAIN_GREEN)
-        look = {**{k: v for k, v in look.items() if k != "caption_box"}, "color": "E6FFEC", "accent": green,
-                "caption_color": "E6FFEC", "light": "none", "rim": green, **rain, "since": rain["start"]}
+        green = rain.get("rain_color", RAIN_GREEN) if rain["background"] == RAIN else "FFD36B"
+        tone = "E6FFEC" if rain["background"] == RAIN else "FFFFFF"
+        rim = green if rain["background"] == RAIN else "5FC8FF"
+        look = {**{k: v for k, v in look.items() if k != "caption_box"}, "color": tone, "accent": green,
+                "caption_color": tone, "light": "none", "rim": rim, **rain, "since": rain["start"]}
     return look
 
 
@@ -452,11 +639,16 @@ def init(job):
     G["still"] = {}
 
 
-def background(i, img, alpha):
-    look = scene_at(G["job"], i / FPS)
+def background(i, img, alpha, at=None):
+    t = i / FPS if at is None else at
+    look = scene_at(G["job"], t)
     own = look.get("background")  # this scene's own backdrop: "#1F4A45", "code-rain" or a picture
     if own == RAIN:
         return code_rain(i, look.get("rain_color", RAIN_GREEN))
+    if own == WARP:
+        later = [s["start"] for s in G["job"]["layout"].get("scenes", []) if s["start"] > look["since"] + 1e-3]
+        end = min(later) if later else len(G["job"]["frames"]) / FPS
+        return warp(t, look["since"], end - look["since"], look.get("pictures"))
     kind = "file" if own else G["job"]["background"]
     if kind == "keep":
         return img.copy()
@@ -514,6 +706,12 @@ def compose(i):
         z = 1 + zoom * min((t - look["since"]) / max(end - look["since"], .1), 1)
         m = np.float32([[z, 0, W / 2 * (1 - z)], [0, z, H * .4 * (1 - z)]])
         canvas = cv2.warpAffine(canvas, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    broke = t - look["since"]
+    if replaced and look.get("enter") == "shatter" and 0 <= broke < .75:
+        old = background(i, img, matte, at=look["since"] - 1 / FPS)  # the last moment before the break
+        canvas = shatter(canvas, old, broke / .75)
+        if broke < .12:
+            canvas = canvas + (1 - broke / .12) * .8
     beat = next((b for b in G["beats"] if b["start"] - 1e-3 <= t < b["end"] - 1e-3), None)
     rain = look.get("background") == RAIN
     if replaced and look.get("rim"):  # a glow round the person, on the backdrop only
@@ -524,6 +722,10 @@ def compose(i):
         green = look.get("rain_color", RAIN_GREEN)
         flash = np.array([int(green[k:k + 2], 16) for k in (4, 2, 0)], np.float32) / 255
         canvas = canvas + flash * .5 * (1 - (t - look["since"]) / .1)
+    screens = layout.get("screens")
+    screens = screens if screens and screens["start"] <= t < screens["end"] else None
+    if screens:
+        floating_screens(canvas, screens, t, hx, chin + 110, behind=True)
     circling = beat is not None and beat["orbit"] is not None and t < beat["until"] - 1e-3
     if circling:
         orbit(canvas, beat["orbit"], t, beat["until"], hx, top, G["head"], behind=True)
@@ -540,6 +742,13 @@ def compose(i):
     canvas = canvas * (1 - a[..., None]) + person * a[..., None]
     if circling:
         orbit(canvas, beat["orbit"], t, beat["until"], hx, top, G["head"], behind=False)
+    if screens:
+        floating_screens(canvas, screens, t, hx, chin + 110, behind=False)
+    done = layout.get("screens")
+    if done and 0 <= t - done["end"] < .22:  # one flash of light when they are all in
+        yy, xx = np.ogrid[:H, :W]
+        burst = np.exp(-(((xx - hx) / 420) ** 2 + ((yy - chin - 110) / 330) ** 2)) * (1 - (t - done["end"]) / .22)
+        canvas = canvas + burst[..., None].astype(np.float32) * .75
 
     push = job["push"]
     if push > 0:
